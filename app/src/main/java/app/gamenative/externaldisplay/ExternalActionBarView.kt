@@ -39,6 +39,9 @@ class ExternalActionBarView(
     private val onChatTyping: () -> Unit = {},
     /** The page shown first (index into the pages). */
     initialPage: Int = 0,
+    /** Edit mode: a tap selects a button (for the pad's edit strip) instead of sending its key. */
+    private val editing: Boolean = false,
+    private val onEditSelect: (String, View) -> Unit = { _, _ -> },
 ) : LinearLayout(context) {
 
     /**
@@ -69,6 +72,44 @@ class ExternalActionBarView(
     }
 
     private val pageHost: LinearLayout
+
+    /** Edit mode: each button's resting and selected look, by label. */
+    private class EditView(val view: View, val normal: android.graphics.drawable.Drawable?, val selected: android.graphics.drawable.Drawable)
+
+    private val editViews = mutableMapOf<String, EditView>()
+
+    /** Edit mode: lights up the button [label] as the selected one, or none when null. */
+    fun markSelected(label: String?) {
+        editViews.forEach { (l, e) -> e.view.background = if (l == label) e.selected else e.normal }
+    }
+
+    /** Edit mode: the button [label]'s view, if it is on the pad right now. */
+    fun findEditView(label: String): View? = editViews[label]?.view?.takeIf { it.isAttachedToWindow }
+
+    /** A dashed outline drawn over each button in edit mode. */
+    private fun editOutline(): android.graphics.drawable.Drawable {
+        val dashed = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(android.graphics.Color.TRANSPARENT)
+            setStroke(dp(1), android.graphics.Color.argb(0x99, 0xDE, 0xBA, 0x64), dp(4).toFloat(), dp(3).toFloat())
+        }
+        return android.graphics.drawable.InsetDrawable(dashed, dp(4))
+    }
+
+    private fun editTouch(view: View, event: MotionEvent, slot: Slot): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> view.isPressed = true
+            MotionEvent.ACTION_UP -> {
+                view.isPressed = false
+                if (event.x in 0f..view.width.toFloat() && event.y in 0f..view.height.toFloat()) {
+                    PadSettings.haptic(view)
+                    onEditSelect(slot.label, view)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> view.isPressed = false
+        }
+        return true
+    }
     /** Buttons an armed Shift, Ctrl or Alt applies to: they glow while one is armed. */
     private val modifierAffected = mutableListOf<TextView>()
     private var pageIndex = initialPage.coerceIn(PAGES.indices)
@@ -279,7 +320,13 @@ class ExternalActionBarView(
             }
             // Only buttons that take an armed modifier glow: not the page buttons, nor ones remapped to a combo.
             if (!slot.isolated && (comboFor(slot).mods.isEmpty() || mergesModifiers(slot))) modifierAffected.add(this)
+            if (editing) {
+                val selectedBg = theme.buttonBackground(resources.displayMetrics.density, 10f, active = false, emphasized = true, muted = muted, accent = accent)
+                editViews[slot.label] = EditView(this, background, selectedBg)
+                if (foreground == null) foreground = editOutline()
+            }
             setOnTouchListener { view, event ->
+                if (editing) return@setOnTouchListener editTouch(view, event, slot)
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         view.isPressed = true

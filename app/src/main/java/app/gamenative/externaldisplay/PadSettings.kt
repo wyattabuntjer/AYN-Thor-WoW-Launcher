@@ -497,6 +497,19 @@ object PadSettings {
         version++
     }
 
+    /** Saves [labels] as the whole order of [group]. */
+    fun setOrder(group: String, labels: List<String>) {
+        val json = orderJson().put(group, org.json.JSONArray(labels))
+        prefs?.edit()?.putString(ORDER, json.toString())?.apply()
+        version++
+    }
+
+    /** Shows every hidden button again. */
+    fun clearHidden() {
+        prefs?.edit()?.remove(HIDDEN)?.apply()
+        version++
+    }
+
     fun clearOrder() {
         prefs?.edit()?.remove(ORDER)?.apply()
         version++

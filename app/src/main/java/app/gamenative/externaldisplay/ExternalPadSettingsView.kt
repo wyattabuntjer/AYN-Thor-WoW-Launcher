@@ -33,6 +33,12 @@ class ExternalPadSettingsView(
     /** Set by the pad: shows the on-screen keyboard to type text (prompt, starting text, max length, result). */
     var onRequestText: ((String, String, Int, (String) -> Unit) -> Unit)? = null
 
+    /** Set by the pad: switches to edit-layout mode, where buttons are changed right on the pad. */
+    var onEditLayout: (() -> Unit)? = null
+
+    /** While a button is edited from the pad, where to go when its screen is done. Null when opened from the settings. */
+    private var editReturn: (() -> Unit)? = null
+
     private val density = resources.displayMetrics.density
     private val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
@@ -50,6 +56,11 @@ class ExternalPadSettingsView(
     private fun showMain() {
         content.removeAllViews()
         scrollTo(0, 0)
+
+        section("Edit layout") {
+            addView(note("Change the pad right where it is drawn: tap a button to rename, remap, recolor or hide it, drag buttons and panels to reorder them, and bring hidden buttons back."))
+            addView(rowOf(button("Edit layout") { onEditLayout?.invoke() }, filler = 2))
+        }
 
         section("Pad layout", collapsible = true) {
             addView(cycleRow("Tab bar", PadSettings.TAB_POS, listOf("Top", "Bottom")))
@@ -382,6 +393,35 @@ class ExternalPadSettingsView(
         }
     }
 
+    /** After a key is picked (or Back): the remap list, or the pad's edit mode when the button was opened from there. */
+    private fun afterPick() {
+        val back = editReturn
+        if (back == null) {
+            showRemap()
+            return
+        }
+        editReturn = null
+        showMain()
+        back()
+    }
+
+    /** Opens the rename, remap and recolor screen of one pad button, for edit mode. [onDone] runs when it is finished. */
+    fun openButtonEditor(label: String, onDone: () -> Unit) {
+        val default = ExternalActionBarView.remappableButtons().firstOrNull { it.first == label }?.second ?: return
+        editReturn = onDone
+        showKeyPicker(label, default)
+    }
+
+    /** What a button sends right now, such as P or Shift+V. */
+    fun sendsText(label: String): String {
+        PadSettings.remapped(label)?.let { return comboLabel(it) }
+        val default = ExternalActionBarView.remappableButtons().firstOrNull { it.first == label }?.second ?: return ""
+        return comboLabel(defaultValue(default))
+    }
+
+    /** The trim colors offered for a button. */
+    fun colorChoices(): List<Int> = COLOR_CHOICES.map { it.second }
+
     /** Shift, Ctrl and Alt picked for the key about to be chosen; starts from the button's current remap. */
     private val pickerMods = mutableSetOf<String>()
 
@@ -395,7 +435,7 @@ class ExternalPadSettingsView(
         section("Key for \"${PadSettings.displayName(label)}\"") {
             addView(
                 rowOf(
-                    button("Back") { showRemap() },
+                    button("Back") { afterPick() },
                     button("Rename", active = PadSettings.renamed(label) != null) {
                         onRequestText?.invoke("Name for \"$label\"", PadSettings.renamed(label) ?: "", MAX_NAME) { text ->
                             PadSettings.setRename(label, text)
@@ -408,7 +448,7 @@ class ExternalPadSettingsView(
                     },
                     button("Default (${comboLabel(defaultValue(default))})") {
                         PadSettings.setRemap(label, null)
-                        showRemap()
+                        afterPick()
                     },
                 ),
             )
@@ -465,7 +505,7 @@ class ExternalPadSettingsView(
                         if (chosen.isNotEmpty()) {
                             val keyMod = chosen.first()
                             PadSettings.setRemap(label, KeyCombo.encode(keyMod.second.name, chosen.drop(1).map { it.first }.toSet()))
-                            showRemap()
+                            afterPick()
                         }
                     },
                 ),
@@ -477,7 +517,7 @@ class ExternalPadSettingsView(
                         *chunk.map { key ->
                             button(keyName(key.name), active = current != null && KeyCombo.keyName(current) == key.name) {
                                 PadSettings.setRemap(label, KeyCombo.encode(key.name, pickerMods))
-                                showRemap()
+                                afterPick()
                             }
                         }.toTypedArray(),
                         filler = 6 - chunk.size,
