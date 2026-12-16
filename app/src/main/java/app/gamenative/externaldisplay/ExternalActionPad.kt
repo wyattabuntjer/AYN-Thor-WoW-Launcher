@@ -95,6 +95,10 @@ class ExternalActionPad(
             initialPage = currentPage,
             editing = editing,
             onEditSelect = { label, view -> selectForEdit(label, view) },
+            onEditUnhide = { label ->
+                PadSettings.setHidden(label, false)
+                rebuildEditing(null)
+            },
         ).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }

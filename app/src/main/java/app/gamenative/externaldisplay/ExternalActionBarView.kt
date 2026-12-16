@@ -42,6 +42,8 @@ class ExternalActionBarView(
     /** Edit mode: a tap selects a button (for the pad's edit strip) instead of sending its key. */
     private val editing: Boolean = false,
     private val onEditSelect: (String, View) -> Unit = { _, _ -> },
+    /** Edit mode: a hidden button's card was tapped, so it should come back. */
+    private val onEditUnhide: (String) -> Unit = {},
 ) : LinearLayout(context) {
 
     /**
@@ -95,6 +97,25 @@ class ExternalActionBarView(
         }
         return android.graphics.drawable.InsetDrawable(dashed, dp(4))
     }
+
+    /** Edit mode: a dashed card standing in for a hidden button. Tapping it brings the button back. */
+    private fun ghostCard(slot: Slot): View = TextView(context).apply {
+        text = "+ " + PadSettings.displayName(slot.label).replace("\n", " ")
+        gravity = Gravity.CENTER
+        setTextColor(android.graphics.Color.argb(0xCC, 0x9A, 0x84, 0x50))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * PadSettings.labelScale)
+        typeface = theme.typeface
+        maxLines = 1
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(8).toFloat()
+            setColor(android.graphics.Color.TRANSPARENT)
+            setStroke(dp(1), android.graphics.Color.argb(0x73, 0xB0, 0x8C, 0x40), dp(4).toFloat(), dp(3).toFloat())
+        }
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.6f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+        setOnClickListener { onEditUnhide(slot.label) }
+    }
+
+    private fun hiddenSlots(id: String, slots: List<Slot>): List<Slot> = orderedSlots(id, slots).filter { PadSettings.isHidden(it.label) }
 
     private fun editTouch(view: View, event: MotionEvent, slot: Slot): Boolean {
         when (event.actionMasked) {
@@ -204,6 +225,7 @@ class ExternalActionBarView(
                     group(vertical = true, strong = false).apply {
                         layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
                         slots.forEach { addView(keyRow(listOf(it), textSp = 13f, weight = 1f, muted = true, wrap = true)) }
+                        if (editing) hiddenSlots(page.id, page.slots).forEach { addView(ghostCard(it)) }
                     },
                 )
             }
@@ -215,11 +237,13 @@ class ExternalActionBarView(
         val slots = orderedSlots(page.id, page.slots).filter { !PadSettings.isHidden(it.label) }
         val columns = if (slots.size > SINGLE_COLUMN_MAX) slots.chunked((slots.size + 1) / 2) else listOf(slots)
         val split = columns.size > 1
-        columns.forEach { column ->
+        columns.forEachIndexed { index, column ->
             pageHost.addView(
                 group(vertical = true, strong = false).apply {
                     layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
                     column.forEach { addView(keyRow(listOf(it), textSp = if (split) 13f else 15f, weight = 1f, muted = true, wrap = split)) }
+                    // Edit mode: the hidden buttons wait at the end of the last column.
+                    if (editing && index == columns.lastIndex) hiddenSlots(page.id, page.slots).forEach { addView(ghostCard(it)) }
                 },
             )
         }
