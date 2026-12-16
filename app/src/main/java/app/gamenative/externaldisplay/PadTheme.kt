@@ -1,10 +1,17 @@
 package app.gamenative.externaldisplay
 
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 
 /**
@@ -30,17 +37,22 @@ data class PadTheme(
 
     private fun withAlpha(color: Int, alpha: Int): Int = (color and 0x00FFFFFF) or (alpha shl 24)
 
-    /** Faint gold panel behind a group of buttons. [strong] is for the main group. */
-    fun groupBackground(density: Float, strong: Boolean): Drawable = GradientDrawable().apply {
-        cornerRadius = 12 * density
+    /** Faint gold panel behind a group of buttons, with a beveled frame. [strong] is for the main group. */
+    fun groupBackground(density: Float, strong: Boolean): Drawable {
         // The number block's backing follows its Outline and Face settings (their average): at 0% it matches
         // the other panels, at 100% it is the standard stronger look.
         val t = if (strong) (PadSettings.int(PadSettings.NUM_OUTLINE) + PadSettings.int(PadSettings.NUM_FACE)) / 200f else 0f
         // The "backing panels" setting then scales every panel's fill and edge together.
         val all = PadSettings.int(PadSettings.PANEL_LEVEL) / 100f
         fun mix(plain: Int, bold: Int) = ((plain + (bold - plain) * t) * all).toInt().coerceIn(0, 0xFF)
-        setColor(withAlpha(border, mix(0x0F, 0x21)))
-        setStroke(density.toInt().coerceAtLeast(1), withAlpha(border, mix(0x2E, 0x59)))
+        val edgeAlpha = mix(0x2E, 0x59)
+        return PanelDrawable(
+            density = density,
+            radiusDp = 12f,
+            fill = withAlpha(border, mix(0x0F, 0x21)),
+            edgeHi = withAlpha(borderBright, (edgeAlpha * 2.4f).toInt().coerceAtMost(0xFF)),
+            edgeLo = withAlpha(blend(border, Color.BLACK, 0.6f), (edgeAlpha * 2.2f).toInt().coerceAtMost(0xFF)),
+        )
     }
 
     /** Dim, thinner trim for secondary buttons, so the action buttons stand out. */
@@ -58,8 +70,10 @@ data class PadTheme(
     }
 
     /**
-     * One button face. [emphasized] gives it the bright outline used for "locked".
+     * One button face, beveled like a WoW frame: a light edge top-left, a dark edge bottom-right, a thin inner line.
+     * [emphasized] gives it the bright outline and inner glow used for "locked".
      * [muted] dims the trim of a resting button; pressed or emphasized buttons always keep the full trim.
+     * [flash] adds the warm burst on a pressed button.
      */
     fun buttonBackground(
         density: Float,
@@ -74,6 +88,7 @@ data class PadTheme(
         accent: Int? = null,
         /** How strong the outline is, 0 (faded into the key face) to 1 (normal). */
         edgeLevel: Float = 1f,
+        flash: Boolean = false,
     ): Drawable {
         val edge = accent ?: border
         val edgeInner = if (accent != null) blend(accent, keyBottom, 0.55f) else borderInner
@@ -83,36 +98,47 @@ data class PadTheme(
         val custom = numbers && !active && !emphasized
         val outline = PadSettings.int(PadSettings.NUM_OUTLINE) / 100f
         val face = PadSettings.int(PadSettings.NUM_FACE) / 100f
-        val top = if (active) pressedTop else if (custom) blend(keyTop, raisedTop, face) else if (raised) raisedTop else keyTop
-        val bottom = if (active) pressedBottom else if (custom) blend(keyBottom, raisedBottom, face) else if (raised) raisedBottom else keyBottom
-        val outer = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, bottom)).apply {
-            cornerRadius = radiusDp * density
-            val strokeDp = if (emphasized) 4f else if (custom) 2f + outline else if (dim) 2f else 3f
-            val strokeColor = when {
-                emphasized -> edgeBright
-                custom -> blend(borderMuted(edge), edge, outline)
-                dim -> borderMuted(edge)
-                else -> edge
-            }
-            setStroke((strokeDp * density).toInt(), if (edgeLevel < 1f) blend(strokeColor, bottom, 1f - edgeLevel) else strokeColor)
+        var top = if (active) pressedTop else if (custom) blend(keyTop, raisedTop, face) else if (raised) raisedTop else keyTop
+        var bottom = if (active) pressedBottom else if (custom) blend(keyBottom, raisedBottom, face) else if (raised) raisedBottom else keyBottom
+        // The number block's buttons are recessed, action-bar style: a darker face with an inner shadow.
+        if (custom) {
+            top = blend(top, Color.BLACK, 0.35f)
+            bottom = blend(bottom, Color.BLACK, 0.45f)
         }
-        val inner = GradientDrawable().apply {
-            cornerRadius = (radiusDp - 2).coerceAtLeast(2f) * density
-            setColor(Color.TRANSPARENT)
-            setStroke(
-                density.toInt().coerceAtLeast(1),
-                (if (custom) blend(borderInnerMuted(edgeInner), edgeInner, outline) else if (dim) borderInnerMuted(edgeInner) else edgeInner)
-                    .let { if (edgeLevel < 1f) blend(it, bottom, 1f - edgeLevel) else it },
-            )
+        val strokeDp = if (emphasized) 4f else if (custom) 2f + outline else if (dim) 2f else 3f
+        val strokeColor = when {
+            active || emphasized -> edgeBright
+            custom -> blend(borderMuted(edge), edge, outline)
+            dim -> borderMuted(edge)
+            else -> edge
         }
-        val inset = (3 * density).toInt()
-        return LayerDrawable(arrayOf(outer, inner)).apply { setLayerInset(1, inset, inset, inset, inset) }
+        val innerColor = if (custom) blend(borderInnerMuted(edgeInner), edgeInner, outline) else if (dim) borderInnerMuted(edgeInner) else edgeInner
+        fun fade(color: Int) = if (edgeLevel < 1f) blend(color, bottom, 1f - edgeLevel) else color
+        val lit = when {
+            emphasized -> withAlpha(edgeBright, 0xFF)
+            active && flash -> withAlpha(edgeBright, 0xFF)
+            else -> 0
+        }
+        return BevelDrawable(
+            density = density,
+            radiusDp = if (custom) radiusDp * 0.6f else radiusDp,
+            faceTop = top,
+            faceBottom = bottom,
+            edgeHi = fade(blend(strokeColor, Color.WHITE, 0.35f)),
+            edgeMid = fade(strokeColor),
+            edgeLo = fade(blend(strokeColor, Color.BLACK, 0.45f)),
+            innerLine = fade(innerColor),
+            strokeDp = strokeDp,
+            recessed = custom,
+            glow = lit,
+            flash = active && flash,
+        )
     }
 
     /** Normal face, switching to the glowing face while pressed. */
     fun buttonStates(density: Float, radiusDp: Float, muted: Boolean = false, numbers: Boolean = false, accent: Int? = null): StateListDrawable =
         StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), buttonBackground(density, radiusDp, active = true, accent = accent))
+            addState(intArrayOf(android.R.attr.state_pressed), buttonBackground(density, radiusDp, active = true, accent = accent, flash = true))
             addState(intArrayOf(), buttonBackground(density, radiusDp, active = false, muted = muted, numbers = numbers, accent = accent))
         }
 
@@ -130,4 +156,179 @@ data class PadTheme(
             textPressed = 0xFFFFECB4.toInt(),
         )
     }
+}
+
+/**
+ * A button face drawn by hand: gradient face, an edge that is light top-left and dark bottom-right, a thin inner
+ * line, and a faint inner highlight and shadow. [recessed] adds an inner shadow (the number slots); [glow] adds a
+ * gold glow just inside the edge; [flash] adds the warm burst of a pressed button.
+ */
+private class BevelDrawable(
+    private val density: Float,
+    private val radiusDp: Float,
+    private val faceTop: Int,
+    private val faceBottom: Int,
+    private val edgeHi: Int,
+    private val edgeMid: Int,
+    private val edgeLo: Int,
+    private val innerLine: Int,
+    private val strokeDp: Float,
+    private val recessed: Boolean,
+    private val glow: Int,
+    private val flash: Boolean,
+) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private var faceShader: Shader? = null
+    private var edgeShader: Shader? = null
+    private var bevelShader: Shader? = null
+    private var flashShader: Shader? = null
+
+    override fun onBoundsChange(bounds: Rect) {
+        if (bounds.isEmpty) return
+        val l = bounds.left.toFloat()
+        val t = bounds.top.toFloat()
+        val r = bounds.right.toFloat()
+        val b = bounds.bottom.toFloat()
+        faceShader = LinearGradient(0f, t, 0f, b, faceTop, faceBottom, Shader.TileMode.CLAMP)
+        edgeShader = LinearGradient(l, t, r, b, intArrayOf(edgeHi, edgeMid, edgeLo), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        bevelShader = LinearGradient(
+            l, t, r, b,
+            intArrayOf(Color.argb(0x38, 0xFF, 0xE0, 0xA0), Color.argb(0, 0, 0, 0), Color.argb(0x70, 0, 0, 0)),
+            floatArrayOf(0f, 0.5f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        flashShader = if (flash) {
+            RadialGradient(
+                (l + r) / 2f, t + (b - t) * 0.45f, maxOf(r - l, b - t) * 0.6f,
+                Color.argb(0x99, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
+            )
+        } else {
+            null
+        }
+    }
+
+    private fun ring(inset: Float) {
+        rect.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset)
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (bounds.isEmpty) return
+        val radius = radiusDp * density
+        val edgeWidth = strokeDp * density
+        val px = density.coerceAtLeast(1f)
+
+        // Face.
+        paint.style = Paint.Style.FILL
+        paint.shader = faceShader
+        ring(edgeWidth / 2f)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+
+        // Inner shadow for the recessed slots.
+        paint.style = Paint.Style.STROKE
+        paint.shader = null
+        paint.strokeWidth = px
+        if (recessed) {
+            for (i in 0..2) {
+                paint.color = Color.argb(120 - i * 40, 0, 0, 0)
+                ring(edgeWidth + px * (i + 0.5f))
+                val r = (radius - edgeWidth - px * i).coerceAtLeast(2f)
+                canvas.drawRoundRect(rect, r, r, paint)
+            }
+        }
+
+        // Warm burst on a pressed button.
+        flashShader?.let {
+            paint.style = Paint.Style.FILL
+            paint.shader = it
+            ring(edgeWidth)
+            val r = (radius - edgeWidth).coerceAtLeast(2f)
+            canvas.drawRoundRect(rect, r, r, paint)
+        }
+
+        // The beveled edge: light top-left, dark bottom-right.
+        paint.style = Paint.Style.STROKE
+        paint.shader = edgeShader
+        paint.strokeWidth = edgeWidth
+        ring(edgeWidth / 2f)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+
+        // Thin inner line.
+        val inner = (radius - edgeWidth).coerceAtLeast(2f)
+        paint.shader = null
+        paint.strokeWidth = px
+        paint.color = innerLine
+        ring(edgeWidth + px * 0.5f)
+        canvas.drawRoundRect(rect, inner, inner, paint)
+
+        // Faint inner highlight and shadow, to give the edge some thickness.
+        paint.shader = bevelShader
+        paint.strokeWidth = px * 1.5f
+        ring(edgeWidth + px * 2f)
+        val bevelRadius = (inner - px).coerceAtLeast(2f)
+        canvas.drawRoundRect(rect, bevelRadius, bevelRadius, paint)
+
+        // Gold glow just inside the edge, for locked and pressed buttons.
+        if (glow != 0) {
+            paint.shader = null
+            paint.strokeWidth = px
+            for (i in 0..2) {
+                paint.color = Color.argb(150 - i * 50, Color.red(glow), Color.green(glow), Color.blue(glow))
+                ring(edgeWidth + px * (i + 0.5f))
+                val r = (radius - edgeWidth - px * i).coerceAtLeast(2f)
+                canvas.drawRoundRect(rect, r, r, paint)
+            }
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/** The faint backing panel behind a group of buttons, with a beveled frame. */
+private class PanelDrawable(
+    private val density: Float,
+    private val radiusDp: Float,
+    private val fill: Int,
+    private val edgeHi: Int,
+    private val edgeLo: Int,
+) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+    private var edgeShader: Shader? = null
+
+    override fun onBoundsChange(bounds: Rect) {
+        if (bounds.isEmpty) return
+        edgeShader = LinearGradient(
+            bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(),
+            edgeHi, edgeLo, Shader.TileMode.CLAMP,
+        )
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (bounds.isEmpty) return
+        val radius = radiusDp * density
+        val edgeWidth = 2f * density
+        paint.style = Paint.Style.FILL
+        paint.shader = null
+        paint.color = fill
+        rect.set(bounds)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+        paint.style = Paint.Style.STROKE
+        paint.shader = edgeShader
+        paint.strokeWidth = edgeWidth
+        rect.set(bounds.left + edgeWidth / 2f, bounds.top + edgeWidth / 2f, bounds.right - edgeWidth / 2f, bounds.bottom - edgeWidth / 2f)
+        canvas.drawRoundRect(rect, radius, radius, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {}
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

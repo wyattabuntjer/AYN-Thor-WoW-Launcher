@@ -560,7 +560,7 @@ class ExternalActionPad(
                 // A held button must survive quick trackpad touches, which would otherwise count as taps.
                 if (locked) lockedMouseButtons.add(label) else lockedMouseButtons.remove(label)
                 trackpadView.setTapClicksSuppressed(lockedMouseButtons.isNotEmpty())
-                background = theme.buttonBackground(density, 12f, pressed || locked, emphasized = locked)
+                background = theme.buttonBackground(density, 12f, pressed || locked, emphasized = locked, flash = pressed)
                 setTextColor(if (pressed || locked) theme.textPressed else theme.text)
             }
             // Always go through the X pointer, which keeps its own record of the button and forwards to the Wine
