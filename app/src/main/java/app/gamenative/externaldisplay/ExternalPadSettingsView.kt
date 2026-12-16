@@ -1,7 +1,6 @@
 package app.gamenative.externaldisplay
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
@@ -280,8 +279,9 @@ class ExternalPadSettingsView(
                 SeekBar(context).apply {
                     max = maxValue
                     progress = start
-                    progressTintList = ColorStateList.valueOf(theme.border)
-                    thumbTintList = ColorStateList.valueOf(theme.borderBright)
+                    progressDrawable = theme.sliderTrack(density)
+                    thumb = theme.sliderThumb(density)
+                    splitTrack = false
                     layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                         override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -537,11 +537,8 @@ class ExternalPadSettingsView(
         minHeight = dp(36)
         minimumHeight = dp(36)
         setPadding(0, 0, 0, 0)
-        background = GradientDrawable().apply {
-            cornerRadius = 8 * density
-            setColor(color ?: 0xFF28201A.toInt())
-            setStroke((if (selected) 3 else 1) * density.toInt().coerceAtLeast(1), if (selected) 0xFFFFFFFF.toInt() else theme.border)
-        }
+        // Same bevel as every other button; the color is the trim, and the current choice glows.
+        background = theme.buttonBackground(density, 8f, active = false, emphasized = selected, accent = color)
         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
         setOnClickListener {
             PadSettings.haptic(this)
@@ -679,8 +676,9 @@ class ExternalPadSettingsView(
             val bar = SeekBar(context).apply {
                 this.max = max - min
                 progress = current - min
-                progressTintList = ColorStateList.valueOf(theme.border)
-                thumbTintList = ColorStateList.valueOf(theme.borderBright)
+                progressDrawable = theme.sliderTrack(density)
+                thumb = theme.sliderThumb(density)
+                splitTrack = false
                 layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {

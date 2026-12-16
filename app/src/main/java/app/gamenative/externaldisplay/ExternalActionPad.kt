@@ -439,6 +439,7 @@ class ExternalActionPad(
                             textSize = 16f
                             gravity = Gravity.CENTER
                             setTextColor(theme.text)
+                            background = theme.buttonBackground(density, 8f, active = false, muted = true)
                             layoutParams = LayoutParams((36 * density).toInt(), (32 * density).toInt())
                             setOnClickListener {
                                 editSelected = null

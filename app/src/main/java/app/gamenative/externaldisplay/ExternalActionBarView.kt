@@ -96,9 +96,9 @@ class ExternalActionBarView(
     /** A dashed outline drawn over each button in edit mode. */
     private fun editOutline(): android.graphics.drawable.Drawable {
         val dashed = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
+            cornerRadius = dp(10).toFloat()
             setColor(android.graphics.Color.TRANSPARENT)
-            setStroke(dp(1), android.graphics.Color.argb(0x99, 0xDE, 0xBA, 0x64), dp(4).toFloat(), dp(3).toFloat())
+            setStroke(dp(1), (theme.borderBright and 0x00FFFFFF) or (0x99 shl 24), dp(4).toFloat(), dp(3).toFloat())
         }
         return android.graphics.drawable.InsetDrawable(dashed, dp(4))
     }
@@ -107,15 +107,13 @@ class ExternalActionBarView(
     private fun ghostCard(slot: Slot): View = TextView(context).apply {
         text = "+ " + PadSettings.displayName(slot.label).replace("\n", " ")
         gravity = Gravity.CENTER
-        setTextColor(android.graphics.Color.argb(0xCC, 0x9A, 0x84, 0x50))
+        setTextColor(theme.text)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * PadSettings.labelScale)
         typeface = theme.typeface
         maxLines = 1
-        background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = dp(8).toFloat()
-            setColor(android.graphics.Color.TRANSPARENT)
-            setStroke(dp(1), android.graphics.Color.argb(0x73, 0xB0, 0x8C, 0x40), dp(4).toFloat(), dp(3).toFloat())
-        }
+        // A normal button face, faded: it is there to be tapped back in.
+        background = theme.buttonBackground(resources.displayMetrics.density, 10f, active = false, muted = true)
+        alpha = 0.55f
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.6f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
         setOnClickListener { onEditUnhide(slot.label) }
     }
@@ -256,11 +254,8 @@ class ExternalActionBarView(
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
         typeface = theme.typeface
-        setTextColor(android.graphics.Color.argb(0xDD, 0xDE, 0xBA, 0x64))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = dp(6).toFloat()
-            setColor(android.graphics.Color.argb(0x30, 0xB0, 0x8C, 0x40))
-        }
+        setTextColor(theme.borderBright)
+        background = theme.buttonBackground(resources.displayMetrics.density, 8f, active = false, muted = true)
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(16)).apply { setMargins(dp(3), dp(1), dp(3), dp(1)) }
         setOnTouchListener { view, event -> panelTouch(view, event, label) }
     }

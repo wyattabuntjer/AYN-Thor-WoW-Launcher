@@ -135,6 +135,37 @@ data class PadTheme(
         )
     }
 
+    /** A slider's thumb: a small raised bevel button, like the pad's buttons. */
+    fun sliderThumb(density: Float): Drawable =
+        android.graphics.drawable.LayerDrawable(arrayOf<Drawable>(buttonBackground(density, 7f, active = false, raised = true))).apply {
+            val size = (26 * density).toInt()
+            setLayerSize(0, size, size)
+        }
+
+    /** A slider's track: a recessed bevel groove with a gold fill for the part that is set. */
+    fun sliderTrack(density: Float): Drawable {
+        val height = (12 * density).toInt()
+        val inset = (3 * density).toInt()
+        val fill = android.graphics.drawable.ClipDrawable(
+            android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 4 * density
+                setColor(withAlpha(border, 0xD0))
+            },
+            android.view.Gravity.START,
+            android.graphics.drawable.ClipDrawable.HORIZONTAL,
+        )
+        return android.graphics.drawable.LayerDrawable(arrayOf<Drawable>(buttonBackground(density, 6f, active = false, muted = true), fill)).apply {
+            setId(0, android.R.id.background)
+            setId(1, android.R.id.progress)
+            setLayerSize(0, -1, height)
+            setLayerGravity(0, android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.FILL_HORIZONTAL)
+            setLayerSize(1, -1, height - 2 * inset)
+            setLayerGravity(1, android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.FILL_HORIZONTAL)
+            setLayerInsetLeft(1, inset)
+            setLayerInsetRight(1, inset)
+        }
+    }
+
     /** Normal face, switching to the glowing face while pressed. */
     fun buttonStates(density: Float, radiusDp: Float, muted: Boolean = false, numbers: Boolean = false, accent: Int? = null): StateListDrawable =
         StateListDrawable().apply {
