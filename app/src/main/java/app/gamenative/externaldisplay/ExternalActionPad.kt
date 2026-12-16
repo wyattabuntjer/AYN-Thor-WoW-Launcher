@@ -99,6 +99,7 @@ class ExternalActionPad(
                 PadSettings.setHidden(label, false)
                 rebuildEditing(null)
             },
+            onEditReordered = { rebuildEditing(null) },
         ).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
