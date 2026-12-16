@@ -288,35 +288,9 @@ object PadSettings {
         if (changed) editor.apply()
     }
 
-    /**
-     * Forever has no achievements; the Y panel is Legacy. The Interface button on Y was called "Achievements"
-     * and is "Legacy" now. Carries saved remaps, names, colors and order over, and un-hides it once so the
-     * new button shows up on pads that had the old one hidden.
-     */
-    private fun migrateLegacyLabel() {
-        val p = prefs ?: return
-        if (p.getBoolean("legacy_label_migrated", false)) return
-        val editor = p.edit()
-        for (key in listOf(REMAP, RENAME, COLOR, ORDER)) {
-            val text = p.getString(key, null) ?: continue
-            if (text.contains("\"Achievements\"")) editor.putString(key, text.replace("\"Achievements\"", "\"Legacy\""))
-        }
-        p.getString(HIDDEN, null)?.let { text ->
-            runCatching {
-                val json = JSONObject(text)
-                if (json.has("Achievements")) {
-                    json.remove("Achievements")
-                    editor.putString(HIDDEN, json.toString())
-                }
-            }
-        }
-        editor.putBoolean("legacy_label_migrated", true).apply()
-    }
-
     fun init(context: Context) {
         if (prefs == null) prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         migrateExtraLabels()
-        migrateLegacyLabel()
         migrateClickButtons()
         migrateShoulderSwap()
         migrateDpadMode()

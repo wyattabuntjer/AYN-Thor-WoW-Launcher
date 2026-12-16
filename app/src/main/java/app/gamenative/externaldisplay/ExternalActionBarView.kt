@@ -455,8 +455,7 @@ class ExternalActionBarView(
                     page("Social", XKeycode.KEY_O),
                     page("Guild", XKeycode.KEY_J),
                     page("Group Finder", XKeycode.KEY_I),
-                    // Forever has Legacy instead of achievements; both open on Y.
-                    page("Legacy", XKeycode.KEY_Y),
+                    page("Achievements", XKeycode.KEY_Y),
                     page("Professions", XKeycode.KEY_K),
                     page("Bags", XKeycode.KEY_B),
                     // Escape opens the game menu ("System") when nothing else is open.
