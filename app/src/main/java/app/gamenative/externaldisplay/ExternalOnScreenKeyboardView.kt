@@ -253,7 +253,7 @@ class ExternalOnScreenKeyboardView(
                 setOnTouchListener { view, event ->
                     if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                         // Same tap feedback as the pad buttons.
-                        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        PadSettings.haptic(view)
                     }
                     handleKeyTouch(spec, event, this)
                     false

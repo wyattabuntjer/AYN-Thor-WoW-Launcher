@@ -2,6 +2,11 @@ package app.gamenative.externaldisplay
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import org.json.JSONObject
@@ -330,13 +335,67 @@ object PadSettings {
     val dpadMaxSpeed: Float get() = int(DPAD_MAX) / 10f
     val dpadRampMs: Long get() = int(DPAD_RAMP) * 100L
 
-    /** Haptics level: 0 off, 1 light, 2 normal, 3 strong. */
+    /**
+     * Haptics level: 0 off, 1 light, 2 normal, 3 strong.
+     *
+     * The pad lives in a window on the second display, and Android can silently drop a view's own haptic
+     * request from a window that is not the focused one. So the buzz goes straight to the device vibrator,
+     * which does not care which window was touched; the view's haptic call is only the fallback.
+     */
     fun haptic(view: View) {
-        when (int(HAPTICS)) {
-            1 -> view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            2 -> view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-            3 -> view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        val level = int(HAPTICS)
+        if (level <= 0) return
+        if (!buzz(view.context.applicationContext, level)) {
+            view.performHapticFeedback(
+                when (level) {
+                    1 -> HapticFeedbackConstants.KEYBOARD_TAP
+                    2 -> HapticFeedbackConstants.VIRTUAL_KEY
+                    else -> HapticFeedbackConstants.LONG_PRESS
+                },
+            )
         }
+    }
+
+    private var vibrator: Vibrator? = null
+
+    private fun vibratorFor(context: Context): Vibrator? {
+        vibrator?.let { return it }
+        val found = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        vibrator = found?.takeIf { it.hasVibrator() }
+        return vibrator
+    }
+
+    /** True when the vibrator took the request, false when the caller should fall back to the view. */
+    private fun buzz(context: Context, level: Int): Boolean = try {
+        val vib = vibratorFor(context) ?: return false
+        val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            VibrationEffect.createPredefined(
+                when (level) {
+                    1 -> VibrationEffect.EFFECT_TICK
+                    2 -> VibrationEffect.EFFECT_CLICK
+                    else -> VibrationEffect.EFFECT_HEAVY_CLICK
+                },
+            )
+        } else {
+            when (level) {
+                1 -> VibrationEffect.createOneShot(8, 80)
+                2 -> VibrationEffect.createOneShot(15, 160)
+                else -> VibrationEffect.createOneShot(25, 255)
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vib.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+        } else {
+            vib.vibrate(effect)
+        }
+        true
+    } catch (e: Exception) {
+        false
     }
 
     // Button remapping: pad button label -> XKeycode name.
