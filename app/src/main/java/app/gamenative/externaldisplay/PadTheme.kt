@@ -98,12 +98,13 @@ data class PadTheme(
         val custom = numbers && !active && !emphasized
         val outline = PadSettings.int(PadSettings.NUM_OUTLINE) / 100f
         val face = PadSettings.int(PadSettings.NUM_FACE) / 100f
+        val recess = if (custom) PadSettings.int(PadSettings.NUM_RECESS) / 100f else 0f
         var top = if (active) pressedTop else if (custom) blend(keyTop, raisedTop, face) else if (raised) raisedTop else keyTop
         var bottom = if (active) pressedBottom else if (custom) blend(keyBottom, raisedBottom, face) else if (raised) raisedBottom else keyBottom
         // The number block's buttons are recessed, action-bar style: a darker face with an inner shadow.
         if (custom) {
-            top = blend(top, Color.BLACK, 0.35f)
-            bottom = blend(bottom, Color.BLACK, 0.45f)
+            top = blend(top, Color.BLACK, 0.35f * recess)
+            bottom = blend(bottom, Color.BLACK, 0.45f * recess)
         }
         val strokeDp = if (emphasized) 4f else if (custom) 2f + outline else if (dim) 2f else 3f
         val strokeColor = when {
@@ -121,7 +122,7 @@ data class PadTheme(
         }
         return BevelDrawable(
             density = density,
-            radiusDp = if (custom) radiusDp * 0.6f else radiusDp,
+            radiusDp = if (custom) radiusDp * (1f - 0.4f * recess) else radiusDp,
             faceTop = top,
             faceBottom = bottom,
             edgeHi = fade(blend(strokeColor, Color.WHITE, 0.35f)),
@@ -129,7 +130,7 @@ data class PadTheme(
             edgeLo = fade(blend(strokeColor, Color.BLACK, 0.45f)),
             innerLine = fade(innerColor),
             strokeDp = strokeDp,
-            recessed = custom,
+            recess = recess,
             glow = lit,
             flash = active && flash,
         )
@@ -191,7 +192,7 @@ data class PadTheme(
 
 /**
  * A button face drawn by hand: gradient face, an edge that is light top-left and dark bottom-right, a thin inner
- * line, and a faint inner highlight and shadow. [recessed] adds an inner shadow (the number slots); [glow] adds a
+ * line, and a faint inner highlight and shadow. [recess] (0 to 1) adds an inner shadow (the number slots); [glow] adds a
  * gold glow just inside the edge; [flash] adds the warm burst of a pressed button.
  */
 private class BevelDrawable(
@@ -204,7 +205,7 @@ private class BevelDrawable(
     private val edgeLo: Int,
     private val innerLine: Int,
     private val strokeDp: Float,
-    private val recessed: Boolean,
+    private val recess: Float,
     private val glow: Int,
     private val flash: Boolean,
 ) : Drawable() {
@@ -259,9 +260,9 @@ private class BevelDrawable(
         paint.style = Paint.Style.STROKE
         paint.shader = null
         paint.strokeWidth = px
-        if (recessed) {
+        if (recess > 0.01f) {
             for (i in 0..2) {
-                paint.color = Color.argb(120 - i * 40, 0, 0, 0)
+                paint.color = Color.argb(((120 - i * 40) * recess).toInt(), 0, 0, 0)
                 ring(edgeWidth + px * (i + 0.5f))
                 val r = (radius - edgeWidth - px * i).coerceAtLeast(2f)
                 canvas.drawRoundRect(rect, r, r, paint)

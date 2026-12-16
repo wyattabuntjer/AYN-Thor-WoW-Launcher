@@ -77,9 +77,10 @@ class ExternalPadSettingsView(
         }
         section("Number block", collapsible = true) {
             addView(toggleRow(listOf("Show 1-9 0 - =" to PadSettings.SEC_NUMBERS)))
-            addView(note("0% looks like the other buttons, 100% is the standard bold number look. The panel behind the numbers follows both sliders."))
+            addView(note("With all three at 0% the numbers look like the other buttons; 100% is the standard bold number look. The panel behind the numbers follows Outline and Face."))
             addView(sliderRow("Outline", PadSettings.NUM_OUTLINE, 0, 100) { "$it%" })
             addView(sliderRow("Face", PadSettings.NUM_FACE, 0, 100) { "$it%" })
+            addView(sliderRow("Recess", PadSettings.NUM_RECESS, 0, 100) { "$it%" })
         }
         section("Modifier keys", collapsible = true) {
             val orders = listOf("Shift, Ctrl, Alt", "Shift, Alt, Ctrl", "Ctrl, Shift, Alt", "Ctrl, Alt, Shift", "Alt, Shift, Ctrl", "Alt, Ctrl, Shift")

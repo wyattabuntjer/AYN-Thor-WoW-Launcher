@@ -60,6 +60,8 @@ object PadSettings {
     const val NUM_OUTLINE = "num_outline"
     /** How raised the number buttons' face is: 0 matches the other buttons, 100 is the standard number look. */
     const val NUM_FACE = "num_face"
+    /** How sunken the number buttons are (darker face, inner shadow, tighter corners): 0 matches the other buttons, 100 is the standard number look. */
+    const val NUM_RECESS = "num_recess"
     /** Strength of every backing panel (the faint gold areas behind groups of buttons), in percent. */
     const val PANEL_LEVEL = "panel_level"
     /** The optional "Chat Buttons" panel: Chat, Slash, Reply and Close in one row. Off by default. */
@@ -158,6 +160,7 @@ object PadSettings {
         PANEL_LEVEL to 100,
         NUM_OUTLINE to 100,
         NUM_FACE to 100,
+        NUM_RECESS to 100,
         CHAT_ON to false,
         CHAT_HEIGHT to 100,
         EXTRA_ON to false,
