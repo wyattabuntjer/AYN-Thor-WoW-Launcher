@@ -57,6 +57,7 @@ import app.gamenative.ui.theme.WowBackgroundGradient
 import app.gamenative.ui.theme.WowBronze
 import app.gamenative.ui.theme.WowError
 import app.gamenative.ui.theme.WowGold
+import app.gamenative.utils.LsfgVkManager
 import app.gamenative.ui.theme.WowMuted
 import app.gamenative.ui.theme.WowSubtle
 import app.gamenative.utils.AppUpdater
@@ -123,6 +124,10 @@ fun WoWForeverScreen(
     var isDownloadingAppUpdate by remember { mutableStateOf(false) }
     var appUpdateProgress by remember { mutableFloatStateOf(0f) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
+    var showLsfgDialog by remember { mutableStateOf(false) }
+    var lsfgHasDll by remember { mutableStateOf(LsfgVkManager.isDllAvailable()) }
+    var lsfgOn by remember { mutableStateOf(LsfgVkManager.userEnabled(context)) }
+    var lsfgMessage by remember { mutableStateOf<String?>(null) }
     var showAppUpdatePermissionDialog by remember { mutableStateOf(false) }
     var pendingInstallPermission by remember { mutableStateOf(false) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
@@ -288,6 +293,17 @@ fun WoWForeverScreen(
         onDispose {
             PluviaApp.events.off<AndroidEvent.ForceCloseApp, Unit>(reset)
             PluviaApp.events.off<AndroidEvent.GuestProgramTerminated, Unit>(reset)
+        }
+    }
+
+    val lsfgDllPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val problem = LsfgVkManager.importDll(context, uri)
+        lsfgMessage = problem
+        lsfgHasDll = LsfgVkManager.isDllAvailable()
+        if (problem == null) {
+            lsfgOn = true
+            LsfgVkManager.setUserEnabled(context, true)
         }
     }
 
@@ -730,8 +746,75 @@ fun WoWForeverScreen(
                     }
                     .padding(vertical = 8.dp),
             )
+            Text(
+                text = when {
+                    !lsfgHasDll -> "Frame generation: needs your Lossless.dll (tap to set up)"
+                    lsfgOn -> "Frame generation: On (tap for options)"
+                    else -> "Frame generation: Off (tap for options)"
+                },
+                fontSize = 11.sp,
+                color = WowSubtle,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(enabled = !isLaunching) {
+                        lsfgMessage = null
+                        showLsfgDialog = true
+                    }
+                    .padding(vertical = 8.dp),
+            )
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    if (showLsfgDialog) {
+        AlertDialog(
+            onDismissRequest = { showLsfgDialog = false },
+            title = { Text(text = "Frame Generation", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = WowGold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (lsfgHasDll) {
+                            "Lossless.dll is installed. Frame generation is ${if (lsfgOn) "on" else "off"}. When on, adjust the multiplier and flow scale from the in-game quick menu."
+                        } else {
+                            "Frame generation uses the Lossless Scaling engine, which this app can't include. Buy Lossless Scaling on Steam, copy Lossless.dll from its install folder to this device, then choose it here. The file stays on your device."
+                        },
+                        fontSize = 13.sp,
+                        color = WowCream,
+                        lineHeight = 18.sp,
+                    )
+                    lsfgMessage?.let { Text(text = it, fontSize = 12.sp, color = WowMuted, lineHeight = 16.sp) }
+                    if (lsfgHasDll) {
+                        TextButton(onClick = {
+                            lsfgOn = !lsfgOn
+                            LsfgVkManager.setUserEnabled(context, lsfgOn)
+                        }) { Text(if (lsfgOn) "TURN OFF" else "TURN ON", color = WowGold, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = {
+                            LsfgVkManager.removeDll(context)
+                            lsfgHasDll = false
+                            lsfgOn = false
+                            LsfgVkManager.setUserEnabled(context, false)
+                            lsfgMessage = null
+                        }) { Text("REMOVE Lossless.dll", color = WowMuted) }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { lsfgDllPicker.launch(arrayOf("*/*")) },
+                    colors = ButtonDefaults.buttonColors(containerColor = WowBronze, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text(if (lsfgHasDll) "REPLACE DLL" else "CHOOSE DLL", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLsfgDialog = false }) { Text("CLOSE", color = WowMuted) }
+            },
+            containerColor = WowStoneTop,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.border(3.dp, WowFrame, RoundedCornerShape(10.dp)),
+        )
     }
 
     if (showLoginDialog) {
@@ -1279,6 +1362,8 @@ private fun prepareLaunch(context: Context, gameRoot: File, gpu: GpuProfile, onS
     }
     val container = checkNotNull(containerManager.getContainerById(CONTAINER_ID)) { "Container creation failed. Check system storage and logs." }
     // Second display (if any) shows the 12-button action bar pad when its switch is on.
+    // Frame generation switch from the launcher; it only takes effect when a Lossless.dll has been provided.
+    container.putExtra(LsfgVkManager.EXTRA_ARMED, LsfgVkManager.userEnabled(context).toString())
     container.setExternalDisplayMode(
         if (ButtonPad.isEnabled(context, WowFlavor.current)) Container.EXTERNAL_DISPLAY_MODE_BUTTONS
         else Container.EXTERNAL_DISPLAY_MODE_OFF,

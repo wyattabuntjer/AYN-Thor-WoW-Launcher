@@ -540,7 +540,72 @@ object LsfgVkManager {
 
     // ---- DLL discovery -----------------------------------------------------
 
-    private fun findSteamDll(): File? = null
+    /** Where the Lossless.dll the user supplied lives. This fork has no Steam, so the user brings their own copy. */
+    @Volatile
+    private var filesDir: File? = null
+
+    /** Called once from the Application so the DLL can be found without a Context. */
+    @JvmStatic
+    fun init(context: Context) {
+        filesDir = context.applicationContext.filesDir
+    }
+
+    private const val PREFS = "lsfg_user"
+    private const val KEY_ENABLED = "enabled"
+
+    private fun userDllFile(): File? = filesDir?.let { File(it, "lsfg/$LOSSLESS_DLL_NAME") }
+
+    private fun findSteamDll(): File? = userDllFile()?.takeIf { it.isFile && it.length() > 0 }
+
+    /** The launcher's frame generation switch; applied to the container on every launch. */
+    fun userEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
+
+    fun setUserEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
+    }
+
+    /**
+     * Copy a Lossless.dll the user picked into the app. Returns null on success, otherwise a message
+     * saying what is wrong with the file. Only checks that it looks like a Windows DLL.
+     */
+    fun importDll(context: Context, uri: android.net.Uri): String? {
+        init(context)
+        val target = userDllFile() ?: return "App storage isn't ready."
+        val temp = File(target.parentFile, "$LOSSLESS_DLL_NAME.tmp")
+        return try {
+            target.parentFile?.mkdirs()
+            val input = context.contentResolver.openInputStream(uri) ?: return "Couldn't open that file."
+            input.use { src -> temp.outputStream().use { dst -> src.copyTo(dst) } }
+            val header = temp.inputStream().use { ByteArray(2).also { b -> it.read(b) } }
+            if (temp.length() < 64 * 1024 || header[0] != 'M'.code.toByte() || header[1] != 'Z'.code.toByte()) {
+                temp.delete()
+                return "That doesn't look like Lossless.dll. Pick the Lossless.dll from your Lossless Scaling install."
+            }
+            if (target.exists()) target.delete()
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                return "Couldn't save the file."
+            }
+            // A different DLL needs its shader cache built again.
+            File(target.parentFile, "lossless_fp16.lsfgcache").delete()
+            File(target.parentFile, "lossless_fp32.lsfgcache").delete()
+            null
+        } catch (t: Throwable) {
+            Timber.tag(TAG).e(t, "Failed to import Lossless.dll")
+            temp.delete()
+            "Couldn't read that file: ${t.message}"
+        }
+    }
+
+    fun removeDll(context: Context) {
+        init(context)
+        userDllFile()?.let { dll ->
+            dll.delete()
+            File(dll.parentFile, "lossless_fp16.lsfgcache").delete()
+            File(dll.parentFile, "lossless_fp32.lsfgcache").delete()
+        }
+    }
 
     // ---- Helpers -----------------------------------------------------------
 
