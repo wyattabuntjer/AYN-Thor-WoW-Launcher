@@ -44,7 +44,7 @@ class ExternalActionBarView(
     private val onEditSelect: (String, View) -> Unit = { _, _ -> },
     /** Edit mode: a hidden button's card was tapped, so it should come back. */
     private val onEditUnhide: (String) -> Unit = {},
-    /** Edit mode: a button was dragged to a new place and the new order is saved, so the pad should be rebuilt. */
+    /** Edit mode: a button or panel was dragged to a new place and the new order is saved, so the pad should be rebuilt. */
     private val onEditReordered: () -> Unit = {},
 ) : LinearLayout(context) {
 
@@ -81,6 +81,9 @@ class ExternalActionBarView(
     private class EditView(val view: View, val normal: android.graphics.drawable.Drawable?, val selected: android.graphics.drawable.Drawable)
 
     private val editViews = mutableMapOf<String, EditView>()
+
+    /** The right column's panels by name (see [PANEL_LABELS]), for dragging them in edit mode. */
+    private val panelViews = mutableMapOf<String, LinearLayout>()
 
     /** Edit mode: lights up the button [label] as the selected one, or none when null. */
     fun markSelected(label: String?) {
@@ -238,6 +241,305 @@ class ExternalActionBarView(
         list.add(to, label)
         PadSettings.setOrder(group, list)
         onEditReordered()
+    }
+
+    // Edit mode: each right-column panel has a thin handle strip at its top; dragging it moves the whole panel.
+    private var panelDragLabel: String? = null
+    private var panelDragView: View? = null
+    private var panelGhost: android.graphics.drawable.BitmapDrawable? = null
+    private var panelTarget: String? = null
+    private var panelDownY = 0f
+    private var panelOffY = 0f
+
+    private fun panelHandle(label: String): View = TextView(context).apply {
+        text = "≡  $label  ≡"
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+        typeface = theme.typeface
+        setTextColor(android.graphics.Color.argb(0xDD, 0xDE, 0xBA, 0x64))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = dp(6).toFloat()
+            setColor(android.graphics.Color.argb(0x30, 0xB0, 0x8C, 0x40))
+        }
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, dp(16)).apply { setMargins(dp(3), dp(1), dp(3), dp(1)) }
+        setOnTouchListener { view, event -> panelTouch(view, event, label) }
+    }
+
+    private fun panelTouch(handle: View, event: MotionEvent, label: String): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> panelDownY = event.rawY
+            MotionEvent.ACTION_MOVE -> {
+                if (panelDragLabel == null) {
+                    val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                    if (kotlin.math.abs(event.rawY - panelDownY) > slop) startPanelDrag(handle, label)
+                }
+                if (panelDragLabel != null) movePanelDrag(event.rawY)
+            }
+            MotionEvent.ACTION_UP -> if (panelDragLabel != null) finishPanelDrag(commit = true)
+            MotionEvent.ACTION_CANCEL -> if (panelDragLabel != null) finishPanelDrag(commit = false)
+        }
+        return true
+    }
+
+    private fun startPanelDrag(handle: View, label: String) {
+        val panel = panelViews[label] ?: return
+        if (panel.width <= 0 || panel.height <= 0) return
+        handle.parent?.requestDisallowInterceptTouchEvent(true)
+        val at = IntArray(2)
+        panel.getLocationOnScreen(at)
+        panelOffY = panelDownY - at[1]
+        val bitmap = android.graphics.Bitmap.createBitmap(panel.width, panel.height, android.graphics.Bitmap.Config.ARGB_8888)
+        panel.draw(android.graphics.Canvas(bitmap))
+        panelGhost = android.graphics.drawable.BitmapDrawable(resources, bitmap).also {
+            it.alpha = 225
+            overlay.add(it)
+        }
+        panel.alpha = 0.3f
+        panelDragLabel = label
+        panelDragView = panel
+        panelTarget = null
+        PadSettings.haptic(handle)
+    }
+
+    private fun movePanelDrag(rawY: Float) {
+        val label = panelDragLabel ?: return
+        val panel = panelDragView ?: return
+        val bar = IntArray(2)
+        getLocationOnScreen(bar)
+        val at = IntArray(2)
+        panel.getLocationOnScreen(at)
+        panelGhost?.let {
+            val top = (rawY - bar[1] - panelOffY).toInt()
+            val left = at[0] - bar[0]
+            it.setBounds(left, top, left + it.bitmap.width, top + it.bitmap.height)
+            invalidate()
+        }
+        // The panel whose middle is nearest the middle of the dragged one is where it would land.
+        val middle = rawY - panelOffY + panel.height / 2f
+        var best: String? = null
+        var bestDistance = Float.MAX_VALUE
+        panelViews.forEach { (l, v) ->
+            if (l == label || !v.isShown) return@forEach
+            v.getLocationOnScreen(at)
+            val distance = kotlin.math.abs(middle - (at[1] + v.height / 2f))
+            if (distance < bestDistance) {
+                bestDistance = distance
+                best = l
+            }
+        }
+        if (best != panelTarget) {
+            panelTarget = best
+            panelViews.forEach { (l, v) -> if (l != label) v.alpha = if (l == best) 0.55f else 1f }
+        }
+    }
+
+    private fun finishPanelDrag(commit: Boolean) {
+        val label = panelDragLabel
+        val target = panelTarget
+        panelGhost?.let { overlay.remove(it) }
+        panelViews.values.forEach { it.alpha = 1f }
+        panelGhost = null
+        panelDragView = null
+        panelDragLabel = null
+        panelTarget = null
+        if (!commit || label == null || target == null) return
+        val list = PadSettings.ordered(PANELS, PANEL_LABELS).toMutableList()
+        val from = list.indexOf(label)
+        val to = list.indexOf(target)
+        if (from < 0 || to < 0 || from == to) return
+        list.removeAt(from)
+        list.add(to, label)
+        PadSettings.setOrder(PANELS, list)
+        onEditReordered()
+    }
+    /** Buttons an armed Shift, Ctrl or Alt applies to: they glow while one is armed. */
+    private val modifierAffected = mutableListOf<TextView>()
+    private var pageIndex = initialPage.coerceIn(PAGES.indices)
+
+    init {
+        orientation = HORIZONTAL
+        isMotionEventSplittingEnabled = true
+        setBackgroundColor(theme.background)
+        val pad = dp(8)
+        // 5 dp here, plus the tab bar's 1 dp and the panels' own 3 dp, makes a 9 dp gap to the tab bar.
+        val near = dp(5)
+        // Side by side has no tab bar on the pad itself, so it gets the full margin all round.
+        if (PadSettings.bool(PadSettings.SIDE_BY_SIDE)) setPadding(pad, pad, pad, pad)
+        else if (PadSettings.int(PadSettings.TAB_POS) == 1) setPadding(pad, pad, pad, near) else setPadding(pad, near, pad, pad)
+
+        // Each group of buttons sits on its own faint backing; the number block's is the strongest.
+        // The page area shows one page of buttons at a time (see [showPage]).
+        pageHost = LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            isMotionEventSplittingEnabled = true
+            layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, pageWeight())
+        }
+        populatePage()
+        modifierGroup = group(vertical = false, strong = false).apply {
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.7f * PadSettings.int(PadSettings.MOD_HEIGHT) / 100f).apply { setMargins(0, dp(3), 0, dp(3)) }
+            visibility = GONE
+        }
+        val numberGroup = group(vertical = true, strong = true).apply {
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 4f).apply { setMargins(0, dp(3), 0, dp(3)) }
+            if (editing) addView(panelHandle("Numbers"))
+            orderedSlots(GROUP_NUMBERS, ACTION_SLOTS).chunked(3).forEach {
+                addView(keyRow(it, textSp = 26f, weight = 1f, numbers = true, canHide = false))
+            }
+            if (!PadSettings.bool(PadSettings.SEC_NUMBERS)) visibility = GONE
+        }
+        // The optional Extra Buttons panel: up to ten buttons, in one row or split over two.
+        val extraGroup: LinearLayout? = if (PadSettings.bool(PadSettings.EXTRA_ON)) {
+            val slots = orderedSlots(GROUP_EXTRAS, EXTRA_SLOTS).take(PadSettings.int(PadSettings.EXTRA_N).coerceIn(1, 10))
+                // Isolated buttons ignore armed modifiers; with the option on, the extras take them like the numbers do.
+                .map { it.copy(isolated = !PadSettings.bool(PadSettings.EXTRA_MODS)) }
+            val twoRows = PadSettings.bool(PadSettings.EXTRA_TWO_ROWS) && slots.size > 1
+            val rows = if (twoRows) listOf(slots.take((slots.size + 1) / 2), slots.drop((slots.size + 1) / 2)) else listOf(slots)
+            group(vertical = true, strong = false).apply {
+                val height = 0.7f * PadSettings.int(PadSettings.EXTRA_HEIGHT) / 100f * rows.size
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, height).apply { setMargins(0, dp(3), 0, dp(3)) }
+                if (editing) addView(panelHandle("Extras"))
+                rows.forEach { addView(keyRow(it, textSp = 14f, weight = 1f, muted = true, wrap = true, canHide = false)) }
+            }
+        } else null
+        // The optional Chat Buttons panel: Chat, Slash, Reply and Close in one row.
+        val chatGroup: LinearLayout? = if (PadSettings.bool(PadSettings.CHAT_ON)) {
+            group(vertical = true, strong = false).apply {
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.7f * PadSettings.int(PadSettings.CHAT_HEIGHT) / 100f).apply { setMargins(0, dp(3), 0, dp(3)) }
+                if (editing) addView(panelHandle("Chat"))
+                addView(keyRow(orderedSlots(GROUP_CHAT, CHAT_SLOTS), textSp = 14f, weight = 1f, muted = true, wrap = true, canHide = false))
+            }
+        } else null
+        panelViews["Numbers"] = numberGroup
+        panelViews["Modifiers"] = modifierGroup
+        extraGroup?.let { panelViews["Extras"] = it }
+        chatGroup?.let { panelViews["Chat"] = it }
+        // The panels stack in the order chosen in settings (a movable list, see [PANEL_LABELS]).
+        rightColumn = column(RIGHT_WEIGHT).apply {
+            PadSettings.ordered(PANELS, PANEL_LABELS).forEach { panel ->
+                when (panel) {
+                    "Numbers" -> addView(numberGroup)
+                    "Modifiers" -> addView(modifierGroup)
+                    "Extras" -> extraGroup?.let { addView(it) }
+                    "Chat" -> chatGroup?.let { addView(it) }
+                }
+            }
+        }
+        // "Swap sides" puts the page area on the right.
+        if (PadSettings.bool(PadSettings.SWAP_SIDES)) {
+            addView(rightColumn)
+            addView(pageHost)
+        } else {
+            addView(pageHost)
+            addView(rightColumn)
+        }
+    }
+
+    /** Shows page [index] of [PAGES]. Lets go of any pressed button first, since its view is about to go. */
+    fun showPage(index: Int) {
+        releaseAllKeys()
+        pageIndex = index.coerceIn(PAGES.indices)
+        populatePage()
+    }
+
+    /** Fills the page area: one column of buttons, or two when the page has more than [SINGLE_COLUMN_MAX]. */
+    private fun populatePage() {
+        pageHost.removeAllViews()
+        if (PadSettings.bool(PadSettings.SIDE_BY_SIDE)) {
+            // All pages at once, one column each.
+            sidePages().forEach { page ->
+                // Hidden buttons do not count; only the first 10 of the rest fit in a column.
+                val slots = orderedSlots(page.id, page.slots).filter { !PadSettings.isHidden(it.label) }.take(SIDE_BY_SIDE_MAX)
+                pageHost.addView(
+                    group(vertical = true, strong = false).apply {
+                        layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                        slots.forEach { addView(keyRow(listOf(it), textSp = 13f, weight = 1f, muted = true, wrap = true)) }
+                        if (editing) hiddenSlots(page.id, page.slots).forEach { addView(ghostCard(it)) }
+                    },
+                )
+            }
+            (pageHost.layoutParams as LayoutParams).weight = pageWeight()
+            pageHost.requestLayout()
+            return
+        }
+        val page = PAGES[pageIndex]
+        val slots = orderedSlots(page.id, page.slots).filter { !PadSettings.isHidden(it.label) }
+        val columns = if (slots.size > SINGLE_COLUMN_MAX) slots.chunked((slots.size + 1) / 2) else listOf(slots)
+        val split = columns.size > 1
+        columns.forEachIndexed { index, column ->
+            pageHost.addView(
+                group(vertical = true, strong = false).apply {
+                    layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                    column.forEach { addView(keyRow(listOf(it), textSp = if (split) 13f else 15f, weight = 1f, muted = true, wrap = split)) }
+                    // Edit mode: the hidden buttons wait at the end of the last column.
+                    if (editing && index == columns.lastIndex) hiddenSlots(page.id, page.slots).forEach { addView(ghostCard(it)) }
+                },
+            )
+        }
+        (pageHost.layoutParams as LayoutParams).weight = pageWeight()
+        pageHost.requestLayout()
+    }
+
+    private fun pageWidthScale() = PadSettings.int(PadSettings.PAGE_WIDTH) / 100f
+
+    private fun pageWeight() = pageWeightNow()
+
+    /** Makes the buttons armed modifiers apply to glow in [color] ([intensity] 10 to 100), or stop glowing when null. */
+    fun setModifierGlow(color: Int?, intensity: Int) {
+        val density = resources.displayMetrics.density
+        modifierAffected.forEach { view -> applyGlow(view, color, intensity, density) }
+    }
+
+    /** Side by side: puts the Settings, Trackpad and Keyboard buttons in a row at the top of the right column. */
+    fun setModeRow(row: View) {
+        (row.parent as? android.view.ViewGroup)?.removeView(row)
+        rightColumn.addView(row, 0)
+    }
+
+    /** Puts the modifier buttons above the action buttons. */
+    fun setModifierRow(row: View) {
+        (row.parent as? android.view.ViewGroup)?.removeView(row)
+        row.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        modifierGroup.addView(row)
+    }
+
+    private fun group(vertical: Boolean, strong: Boolean): LinearLayout = Group(context).apply {
+        orientation = if (vertical) VERTICAL else HORIZONTAL
+        isMotionEventSplittingEnabled = true
+        background = theme.groupBackground(resources.displayMetrics.density, strong)
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+    }
+
+    private fun column(weight: Float) = LinearLayout(context).apply {
+        orientation = VERTICAL
+        isMotionEventSplittingEnabled = true
+        layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
+    }
+
+    /** [muted] dims the button trim; the action buttons (1-9, 0, -, =) are left at full strength. */
+    private fun keyRow(
+        slots: List<Slot>,
+        textSp: Float,
+        weight: Float,
+        muted: Boolean = false,
+        numbers: Boolean = false,
+        wrap: Boolean = false,
+        canHide: Boolean = true,
+    ): LinearLayout {
+        return LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            isMotionEventSplittingEnabled = true
+            // Rows share the column's height by weight, so everything always fits.
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, weight)
+            slots.forEach { slot ->
+                val button = createButton(slot, textSp, muted, numbers, wrap)
+                if (canHide && PadSettings.isHidden(slot.label)) {
+                    button.visibility = INVISIBLE
+                    button.isEnabled = false
+                    button.setOnTouchListener(null)
+                }
+                addView(button)
+            }
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
