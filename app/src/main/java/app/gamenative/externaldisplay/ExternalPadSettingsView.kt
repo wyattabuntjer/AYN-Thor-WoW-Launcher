@@ -126,6 +126,9 @@ class ExternalPadSettingsView(
         section("Look and feel", collapsible = true) {
             addView(sliderRow("Muted borders", PadSettings.MUTED, 0, 100) { "$it" })
             addView(sliderRow("Backing panels", PadSettings.PANEL_LEVEL, 0, 200) { "$it%" })
+            addView(sliderRow("Panel gap", PadSettings.PANEL_GAP, 0, 8) { "${it * 2} dp" })
+            addView(sliderRow("Panel padding", PadSettings.PANEL_PAD, 0, 8) { "$it dp" })
+            addView(sliderRow("Button gap", PadSettings.BUTTON_GAP, 0, 6) { "${it * 2} dp" })
             addView(sliderRow("Label size", PadSettings.LABEL_SCALE, 80, 140) { "$it%" })
             addView(cycleRow("Haptics", PadSettings.HAPTICS, listOf("Off", "Light", "Normal", "Strong")))
         }

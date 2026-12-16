@@ -64,6 +64,12 @@ object PadSettings {
     const val NUM_RECESS = "num_recess"
     /** Strength of every backing panel (the faint gold areas behind groups of buttons), in percent. */
     const val PANEL_LEVEL = "panel_level"
+    /** Space around each backing panel, in dp. The gap between two panels is twice this. */
+    const val PANEL_GAP = "panel_gap"
+    /** Space between a panel's edge and its buttons' edge, in dp (the panel's own padding). */
+    const val PANEL_PAD = "panel_pad"
+    /** Space around each button, in dp. The gap between two buttons is twice this. */
+    const val BUTTON_GAP = "button_gap"
     /** The optional "Chat Buttons" panel: Chat, Slash, Reply and Close in one row. Off by default. */
     const val CHAT_ON = "chat_on"
     /** Height of the Chat Buttons panel, in percent of its default. */
@@ -158,6 +164,9 @@ object PadSettings {
         MOD_GLOW_CTRL to 0,
         MOD_GLOW_ALT to 0,
         PANEL_LEVEL to 100,
+        PANEL_GAP to 1,
+        PANEL_PAD to 1,
+        BUTTON_GAP to 2,
         NUM_OUTLINE to 100,
         NUM_FACE to 100,
         NUM_RECESS to 100,

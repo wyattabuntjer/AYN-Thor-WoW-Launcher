@@ -356,8 +356,8 @@ class ExternalActionBarView(
         isMotionEventSplittingEnabled = true
         setBackgroundColor(theme.background)
         val pad = dp(8)
-        // 5 dp here, plus the tab bar's 1 dp and the panels' own 3 dp, makes a 9 dp gap to the tab bar.
-        val near = dp(5)
+        // Together with the tab bar's 1 dp and the panels' own gap this keeps about 9 dp to the tab bar.
+        val near = dp((8 - PadSettings.int(PadSettings.PANEL_GAP)).coerceAtLeast(2))
         // Side by side has no tab bar on the pad itself, so it gets the full margin all round.
         if (PadSettings.bool(PadSettings.SIDE_BY_SIDE)) setPadding(pad, pad, pad, pad)
         else if (PadSettings.int(PadSettings.TAB_POS) == 1) setPadding(pad, pad, pad, near) else setPadding(pad, near, pad, pad)
@@ -371,11 +371,11 @@ class ExternalActionBarView(
         }
         populatePage()
         modifierGroup = group(vertical = false, strong = false).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.7f * PadSettings.int(PadSettings.MOD_HEIGHT) / 100f).apply { setMargins(0, dp(3), 0, dp(3)) }
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.7f * PadSettings.int(PadSettings.MOD_HEIGHT) / 100f).apply { setMargins(panelGap(), panelGap(), panelGap(), panelGap()) }
             visibility = GONE
         }
         val numberGroup = group(vertical = true, strong = true).apply {
-            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 4f).apply { setMargins(0, dp(3), 0, dp(3)) }
+            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 4f).apply { setMargins(panelGap(), panelGap(), panelGap(), panelGap()) }
             if (editing) addView(panelHandle("Numbers"))
             orderedSlots(GROUP_NUMBERS, ACTION_SLOTS).chunked(3).forEach {
                 addView(keyRow(it, textSp = 26f, weight = 1f, numbers = true, canHide = false))
@@ -391,7 +391,7 @@ class ExternalActionBarView(
             val rows = if (twoRows) listOf(slots.take((slots.size + 1) / 2), slots.drop((slots.size + 1) / 2)) else listOf(slots)
             group(vertical = true, strong = false).apply {
                 val height = 0.7f * PadSettings.int(PadSettings.EXTRA_HEIGHT) / 100f * rows.size
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, height).apply { setMargins(0, dp(3), 0, dp(3)) }
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, height).apply { setMargins(panelGap(), panelGap(), panelGap(), panelGap()) }
                 if (editing) addView(panelHandle("Extras"))
                 rows.forEach { addView(keyRow(it, textSp = 14f, weight = 1f, muted = true, wrap = true, canHide = false)) }
             }
@@ -399,7 +399,7 @@ class ExternalActionBarView(
         // The optional Chat Buttons panel: Chat, Slash, Reply and Close in one row.
         val chatGroup: LinearLayout? = if (PadSettings.bool(PadSettings.CHAT_ON)) {
             group(vertical = true, strong = false).apply {
-                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.7f * PadSettings.int(PadSettings.CHAT_HEIGHT) / 100f).apply { setMargins(0, dp(3), 0, dp(3)) }
+                layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.7f * PadSettings.int(PadSettings.CHAT_HEIGHT) / 100f).apply { setMargins(panelGap(), panelGap(), panelGap(), panelGap()) }
                 if (editing) addView(panelHandle("Chat"))
                 addView(keyRow(orderedSlots(GROUP_CHAT, CHAT_SLOTS), textSp = 14f, weight = 1f, muted = true, wrap = true, canHide = false))
             }
@@ -446,7 +446,7 @@ class ExternalActionBarView(
                 val slots = orderedSlots(page.id, page.slots).filter { !PadSettings.isHidden(it.label) }.take(SIDE_BY_SIDE_MAX)
                 pageHost.addView(
                     group(vertical = true, strong = false).apply {
-                        layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                        layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(panelGap(), panelGap(), panelGap(), panelGap()) }
                         slots.forEach { addView(keyRow(listOf(it), textSp = 13f, weight = 1f, muted = true, wrap = true)) }
                         if (editing) hiddenSlots(page.id, page.slots).forEach { addView(ghostCard(it)) }
                     },
@@ -463,7 +463,7 @@ class ExternalActionBarView(
         columns.forEachIndexed { index, column ->
             pageHost.addView(
                 group(vertical = true, strong = false).apply {
-                    layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+                    layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(panelGap(), panelGap(), panelGap(), panelGap()) }
                     column.forEach { addView(keyRow(listOf(it), textSp = if (split) 13f else 15f, weight = 1f, muted = true, wrap = split)) }
                     // Edit mode: the hidden buttons wait at the end of the last column.
                     if (editing && index == columns.lastIndex) hiddenSlots(page.id, page.slots).forEach { addView(ghostCard(it)) }
@@ -501,8 +501,14 @@ class ExternalActionBarView(
         orientation = if (vertical) VERTICAL else HORIZONTAL
         isMotionEventSplittingEnabled = true
         background = theme.groupBackground(resources.displayMetrics.density, strong)
-        setPadding(dp(4), dp(4), dp(4), dp(4))
+        setPadding(panelPad(), panelPad(), panelPad(), panelPad())
     }
+
+    /** Space around each backing panel, from the settings. */
+    private fun panelGap() = dp(PadSettings.int(PadSettings.PANEL_GAP))
+
+    /** Space inside each backing panel, between its edge and its buttons. */
+    private fun panelPad() = dp(PadSettings.int(PadSettings.PANEL_PAD))
 
     private fun column(weight: Float) = LinearLayout(context).apply {
         orientation = VERTICAL
@@ -562,7 +568,7 @@ class ExternalActionBarView(
                 foreground = ChatIconDrawable(slot.label, accent ?: theme.text, theme.textPressed)
             }
             layoutParams = LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
-                val margin = dp(3)
+                val margin = dp(PadSettings.int(PadSettings.BUTTON_GAP))
                 setMargins(margin, margin, margin, margin)
             }
             // Only buttons that take an armed modifier glow: not the page buttons, nor ones remapped to a combo.
