@@ -57,6 +57,20 @@ import app.gamenative.ui.theme.WowBackgroundGradient
 import app.gamenative.ui.theme.WowBronze
 import app.gamenative.ui.theme.WowError
 import app.gamenative.ui.theme.WowGold
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import app.gamenative.ui.theme.wowPanelFrame
+import app.gamenative.ui.theme.wowSlot
+import app.gamenative.ui.theme.wowBevel
+import app.gamenative.ui.theme.WowFaceBottom
+import app.gamenative.ui.theme.WowFaceTop
+import app.gamenative.ui.theme.WowRule
+import app.gamenative.ui.theme.WowBevelButton
 import app.gamenative.utils.LsfgVkManager
 import app.gamenative.ui.theme.WowMuted
 import app.gamenative.ui.theme.WowSubtle
@@ -89,6 +103,7 @@ object WoWLauncherState {
 private const val CONTAINER_ID = "wow_forever"
 private const val READY_STATUS = "Ready to launch"
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WoWForeverScreen(
     onLaunch: (appId: String) -> Unit,
@@ -431,7 +446,7 @@ fun WoWForeverScreen(
                     color = WowFrame,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                WowDivider()
+                WowRule(modifier = Modifier.fillMaxWidth(0.6f))
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(text = "${gpu.edition} Edition", fontSize = 11.sp, color = WowSubtle)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -463,7 +478,7 @@ fun WoWForeverScreen(
                     SectionTitle("ENVIRONMENT READINESS", WowGold)
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CheckItem(
                             label = if (files.exeExists) "ARM64 Binary (${files.exeName})" else "ARM64 Binary (downloads on Play)",
                             ready = files.exeExists,
@@ -603,11 +618,10 @@ fun WoWForeverScreen(
                     )
                 } else {
                     if (filesMissing) {
-                        OutlinedButton(
+                        WowBevelButton(
                             onClick = { folderPicker.launch(null) },
                             modifier = Modifier.fillMaxWidth(0.85f).height(48.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(2.dp, WowFrame),
+                            radius = 10.dp,
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(20.dp), tint = WowGold)
                             Spacer(modifier = Modifier.width(10.dp))
@@ -625,12 +639,15 @@ fun WoWForeverScreen(
                                 onClick = ::performUpdate,
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
+                            WowBevelButton(
                                 onClick = ::launchGame,
                                 enabled = canPlay,
                                 modifier = Modifier.fillMaxWidth(0.85f).height(48.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(2.dp, Color(0xFFB13A2A)),
+                                radius = 10.dp,
+                                faceTop = Color(0xFF3A1710),
+                                faceBottom = Color(0xFF1E0C08),
+                                edgeLight = Color(0xFFD25A46),
+                                edgeDark = Color(0xFF6A1F14),
                             ) {
                                 Text(text = "LAUNCH ANYWAY (OUTDATED)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = WowError)
                             }
@@ -658,9 +675,10 @@ fun WoWForeverScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth(0.95f),
                 ) {
                     LinkButton("Refresh Status", Icons.Default.Refresh, enabled = !busy) {
                         checkFiles()
@@ -696,6 +714,18 @@ fun WoWForeverScreen(
                         LinkButton("Turn On Auto-Login", Icons.Default.Key, enabled = !busy) {
                             showLoginDialog = true
                         }
+                    }
+                    LinkButton(
+                        text = when {
+                            !lsfgHasDll -> "Frame Generation: set up"
+                            lsfgOn -> "Frame Generation: On"
+                            else -> "Frame Generation: Off"
+                        },
+                        icon = Icons.Default.Speed,
+                        enabled = !isLaunching,
+                    ) {
+                        lsfgMessage = null
+                        showLsfgDialog = true
                     }
                 }
             }
@@ -743,23 +773,6 @@ fun WoWForeverScreen(
                         // A different region has its own servers and game build, so check again.
                         versionStatus = null
                         checkVersionStatus()
-                    }
-                    .padding(vertical = 8.dp),
-            )
-            Text(
-                text = when {
-                    !lsfgHasDll -> "Frame generation: needs your Lossless.dll (tap to set up)"
-                    lsfgOn -> "Frame generation: On (tap for options)"
-                    else -> "Frame generation: Off (tap for options)"
-                },
-                fontSize = 11.sp,
-                color = WowSubtle,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !isLaunching) {
-                        lsfgMessage = null
-                        showLsfgDialog = true
                     }
                     .padding(vertical = 8.dp),
             )
@@ -1062,20 +1075,13 @@ private fun WowPanel(
     innerBottom: Color = WowStoneBottom,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth(0.9f)
-            .border(3.dp, accent, RoundedCornerShape(10.dp))
-            .padding(3.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(innerTop, innerBottom)), RoundedCornerShape(7.dp))
-                .border(1.dp, WowFrameInner, RoundedCornerShape(7.dp)),
-            content = content,
-        )
-    }
+            .wowPanelFrame(radius = 10.dp, accent = accent, innerTop = innerTop, innerBottom = innerBottom)
+            .padding(4.dp),
+        content = content,
+    )
 }
 
 /** The per-game switches. They sit on one row and wrap onto a second only when the screen is too narrow. */
@@ -1092,16 +1098,26 @@ private fun LaunchSwitches(
 ) {
     @Composable
     fun Item(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = label, fontSize = 12.sp, color = WowMuted)
+        WowBevelButton(
+            onClick = { onChange(!checked) },
+            enabled = enabled,
+            glow = checked,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .background(if (checked) Color(0xFFFFD76A) else Color(0xFF3A2C14), CircleShape)
+                    .border(1.dp, Color.Black, CircleShape),
+            )
             Spacer(modifier = Modifier.width(8.dp))
-            Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
+            Text(text = label, fontSize = 12.sp, fontFamily = FontFamily.Serif, color = if (checked) Color(0xFFFFEFC0) else WowMuted, maxLines = 1, softWrap = false)
         }
     }
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
     ) {
         Item("Action button pad", buttonPad, onButtonPad)
         Item("Force gamepad UI", forceGamepadUi, onForceGamepadUi)
@@ -1143,22 +1159,17 @@ private fun FlavorButtonRow(
     enabled: Boolean,
     onSelect: (WowFlavor) -> Unit,
 ) {
-    Row {
-        items.forEachIndexed { index, flavor ->
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { flavor ->
             val selected = isSelected(flavor)
-            val shape = when (index) {
-                0 -> RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp)
-                items.lastIndex -> RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)
-                else -> RoundedCornerShape(0.dp)
-            }
-            val faces = if (selected) listOf(WowBronze, Color(0xFF462C0C)) else listOf(Color(0xFF28201A), Color(0xFF16110E))
-            Box(
-                modifier = Modifier
-                    .background(Brush.verticalGradient(faces), shape)
-                    .border(2.dp, if (selected) WowFrame else WowFrameInner, shape)
-                    .clickable(enabled = enabled) { onSelect(flavor) }
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
+            WowBevelButton(
+                onClick = { onSelect(flavor) },
+                enabled = enabled,
+                glow = selected,
+                radius = 8.dp,
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                faceTop = if (selected) WowBronze else WowFaceTop,
+                faceBottom = if (selected) Color(0xFF462C0C) else WowFaceBottom,
             ) {
                 Text(
                     text(flavor),
@@ -1188,14 +1199,27 @@ private fun SectionTitle(text: String, color: Color) {
 @Composable
 private fun PrimaryButton(text: String, icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     Row(
         modifier = Modifier
             .fillMaxWidth(0.85f)
             .height(56.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .background(Brush.verticalGradient(listOf(WowCrimsonTop, WowCrimsonBottom)), shape)
-            .border(3.dp, WowGold, shape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .wowBevel(
+                radius = 10.dp,
+                stroke = 3.dp,
+                pressed = pressed && enabled,
+                glow = enabled,
+                focused = focused && enabled,
+                faceTop = WowCrimsonTop,
+                faceBottom = WowCrimsonBottom,
+                edgeLight = Color(0xFFFFE08A),
+                edgeDark = Color(0xFFA57A28),
+            )
+            .clip(shape)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1214,11 +1238,14 @@ private fun PrimaryButton(text: String, icon: ImageVector, enabled: Boolean, onC
 
 @Composable
 private fun LinkButton(text: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
-    val tint = if (enabled) WowFrame else WowFrame.copy(alpha = 0.4f)
-    TextButton(onClick = onClick, enabled = enabled) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = tint)
+    WowBevelButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = WowGold)
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text, fontSize = 12.sp, color = tint)
+        Text(text, fontSize = 12.sp, fontFamily = FontFamily.Serif, color = WowCream, maxLines = 1, softWrap = false)
     }
 }
 
@@ -1226,27 +1253,32 @@ private fun LinkButton(text: String, icon: ImageVector, enabled: Boolean = true,
 private fun CheckItem(label: String, ready: Boolean, warning: Boolean = false) {
     // Green: ready. Yellow: not ready, but it doesn't stop you playing. Red: not ready and blocks Play.
     val yellow = !ready && warning
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val gem = when {
+        ready -> Color(0xFF4F9A3C)
+        yellow -> Color(0xFFD9A441)
+        else -> Color(0xFFB13A2A)
+    }
+    val gemRim = when {
+        ready -> Color(0xFF1D3A16)
+        yellow -> Color(0xFF6B4E14)
+        else -> Color(0xFF4A1710)
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wowSlot()
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(
             modifier = Modifier
                 .size(12.dp)
-                .background(
-                    when {
-                        ready -> Color(0xFF4F9A3C)
-                        yellow -> Color(0xFFD9A441)
-                        else -> Color(0xFFB13A2A)
-                    },
-                    CircleShape,
-                )
-                .border(
-                    2.dp,
-                    when {
-                        ready -> Color(0xFF1D3A16)
-                        yellow -> Color(0xFF6B4E14)
-                        else -> Color(0xFF4A1710)
-                    },
-                    CircleShape,
-                ),
+                .drawBehind {
+                    // A soft glow around the gem.
+                    drawCircle(color = gem.copy(alpha = 0.28f), radius = size.minDimension * 0.95f)
+                }
+                .background(gem, CircleShape)
+                .border(2.dp, gemRim, CircleShape),
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(text = label, fontSize = 13.sp, color = if (ready) WowCream else Color(0xFFE0A050))
