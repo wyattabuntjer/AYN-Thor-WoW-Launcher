@@ -136,7 +136,7 @@ data class PadTheme(
             recess = recess,
             glow = lit,
             flash = active,
-            glowStrength = if (emphasized) 1f else 0.5f,
+            glowStrength = if (emphasized) 1f else 0.35f,
         ).let { bevel ->
             if (!pressable || active) bevel
             else StateListDrawable().apply {
@@ -250,7 +250,7 @@ private class BevelDrawable(
         flashShader = if (flash) {
             RadialGradient(
                 (l + r) / 2f, t + (b - t) * 0.45f, maxOf(r - l, b - t) * 0.6f,
-                Color.argb(0x5C, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
+                Color.argb(0x44, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
             )
         } else {
             null
