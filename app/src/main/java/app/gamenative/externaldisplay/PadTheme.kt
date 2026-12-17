@@ -136,6 +136,7 @@ data class PadTheme(
             recess = recess,
             glow = lit,
             flash = active,
+            glowStrength = if (emphasized) 1f else 0.5f,
         ).let { bevel ->
             if (!pressable || active) bevel
             else StateListDrawable().apply {
@@ -217,6 +218,8 @@ private class BevelDrawable(
     private val recess: Float,
     private val glow: Int,
     private val flash: Boolean,
+    /** 1 for the full inner glow (locked buttons); a pressed button's is lighter. */
+    private val glowStrength: Float = 1f,
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
@@ -247,7 +250,7 @@ private class BevelDrawable(
         flashShader = if (flash) {
             RadialGradient(
                 (l + r) / 2f, t + (b - t) * 0.45f, maxOf(r - l, b - t) * 0.6f,
-                Color.argb(0xB8, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
+                Color.argb(0x5C, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
             )
         } else {
             null
@@ -328,7 +331,7 @@ private class BevelDrawable(
             paint.shader = null
             paint.strokeWidth = px
             for (i in 0..2) {
-                paint.color = Color.argb(150 - i * 50, Color.red(glow), Color.green(glow), Color.blue(glow))
+                paint.color = Color.argb(((150 - i * 50) * glowStrength).toInt(), Color.red(glow), Color.green(glow), Color.blue(glow))
                 ring(edgeWidth + px * (i + 0.5f))
                 val r = (radius - edgeWidth - px * i).coerceAtLeast(2f)
                 canvas.drawRoundRect(rect, r, r, paint)
