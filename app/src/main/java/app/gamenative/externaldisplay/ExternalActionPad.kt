@@ -237,8 +237,9 @@ class ExternalActionPad(
                 // The empty space where the tabs would be names the screen that is open.
                 modeTitle = pageTab("") {}.apply {
                     isClickable = false
-                    background = theme.buttonBackground(density, 12f, true, muted = true)
-                    setTextColor(theme.textPressed)
+                    // A plain label, not a lit button: it only names the screen that is open.
+                    background = theme.buttonBackground(density, 12f, active = false, muted = true)
+                    setTextColor(theme.text)
                 }
                 // The title sits over the page area and the buttons over the right column, so the buttons keep
                 // exactly the size they have on the pad.
