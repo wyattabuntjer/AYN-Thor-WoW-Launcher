@@ -211,7 +211,13 @@ class ExternalActionPad(
                 // Only 1 dp on the side facing the body: the pad's panels bring 3 dp of their own, and the
                 // trackpad has a 3 dp top margin, so everything sits 4 dp from the tab bar.
                 val gap = (1 * density).toInt()
-                if (PadSettings.int(PadSettings.TAB_POS) == 1) setMargins(side, gap, side, side / 2) else setMargins(side, side / 2, side, gap)
+                val inset = (4 * density).toInt()
+                if (PadSettings.bool(PadSettings.SIDE_BY_SIDE)) {
+                    // Side by side: the three buttons sit at the top of the pad's right column, 8 dp (the bar's padding)
+                    // plus 3 dp (the mode row's) from the top. This header always goes on top and puts its buttons at
+                    // exactly that spot, so they do not move at all when the trackpad, keyboard or settings open.
+                    setMargins(side, side + m3() - inset, side, gap)
+                } else if (PadSettings.int(PadSettings.TAB_POS) == 1) setMargins(side, gap, side, side / 2) else setMargins(side, side / 2, side, gap)
             }
             val inset = (4 * density).toInt()
             setPadding(inset, inset, inset, inset)
@@ -294,7 +300,7 @@ class ExternalActionPad(
             }
             padView.setModeRow(padModeRow)
         }
-        if (PadSettings.int(PadSettings.TAB_POS) == 1) {
+        if (PadSettings.int(PadSettings.TAB_POS) == 1 && !PadSettings.bool(PadSettings.SIDE_BY_SIDE)) {
             addView(body)
             addView(header)
         } else {
