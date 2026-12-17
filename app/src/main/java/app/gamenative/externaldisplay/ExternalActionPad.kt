@@ -357,7 +357,7 @@ class ExternalActionPad(
         typeface = theme.typeface
         maxLines = 1
         setTextColor(if (active) theme.textPressed else theme.text)
-        background = theme.buttonBackground(density, 10f, active, muted = !active)
+        background = theme.buttonBackground(density, 10f, active, muted = !active, pressable = true)
         val m = (3 * density).toInt()
         layoutParams = if (widthDp > 0) LayoutParams((widthDp * density).toInt(), (40 * density).toInt()).apply { setMargins(m, 0, m, 0) }
         else LayoutParams(0, (40 * density).toInt(), 1f).apply { setMargins(m, 0, m, 0) }
@@ -598,7 +598,7 @@ class ExternalActionPad(
         val mainVisible = padView.visibility == View.VISIBLE
         pageTabs.forEachIndexed { i, tab ->
             val active = mainVisible && i == currentPage && !PadSettings.bool(PadSettings.SIDE_BY_SIDE)
-            tab.background = theme.buttonBackground(density, 12f, active, muted = true)
+            tab.background = theme.buttonBackground(density, 12f, active, muted = true, pressable = true)
             tab.setTextColor(if (active) theme.textPressed else theme.text)
         }
     }
@@ -719,7 +719,7 @@ class ExternalActionPad(
                 val locked = key in lockedModifiers
                 // A glow color chosen for this modifier also becomes the color of its button.
                 val accent = glowSettingFor(key)?.let { PadSettings.glowColor(it) }
-                background = theme.buttonBackground(density, 12f, active, emphasized = locked, muted = true, accent = accent)
+                background = theme.buttonBackground(density, 12f, active, emphasized = locked, muted = true, accent = accent, pressable = true)
                 setTextColor(if (active) theme.textPressed else accent ?: theme.text)
                 refreshGlow()
             }
@@ -1076,7 +1076,7 @@ class ExternalActionPad(
     }
 
     private fun styleButton(button: ImageButton, active: Boolean) {
-        button.background = theme.buttonBackground(density, 12f, active, muted = true)
+        button.background = theme.buttonBackground(density, 12f, active, muted = true, pressable = true)
         button.setColorFilter(if (active) theme.textPressed else theme.text)
     }
 }

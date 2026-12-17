@@ -88,7 +88,10 @@ data class PadTheme(
         accent: Int? = null,
         /** How strong the outline is, 0 (faded into the key face) to 1 (normal). */
         edgeLevel: Float = 1f,
+        /** Kept for callers; a lit (pressed or active) button always gets the burst, so every one looks the same. */
         flash: Boolean = false,
+        /** A resting button that is tapped (not just toggled) also lights up while the finger is down. */
+        pressable: Boolean = false,
     ): Drawable {
         val edge = accent ?: border
         val edgeInner = if (accent != null) blend(accent, keyBottom, 0.55f) else borderInner
@@ -117,7 +120,7 @@ data class PadTheme(
         fun fade(color: Int) = if (edgeLevel < 1f) blend(color, bottom, 1f - edgeLevel) else color
         val lit = when {
             emphasized -> withAlpha(edgeBright, 0xFF)
-            active && flash -> withAlpha(edgeBright, 0xFF)
+            active -> withAlpha(edgeBright, 0xFF)
             else -> 0
         }
         return BevelDrawable(
@@ -132,8 +135,14 @@ data class PadTheme(
             strokeDp = strokeDp,
             recess = recess,
             glow = lit,
-            flash = active && flash,
-        )
+            flash = active,
+        ).let { bevel ->
+            if (!pressable || active) bevel
+            else StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), buttonBackground(density, radiusDp, active = true, accent = accent))
+                addState(intArrayOf(), bevel)
+            }
+        }
     }
 
     /** A slider's thumb: a small raised bevel button, like the pad's buttons. */
@@ -216,12 +225,17 @@ private class BevelDrawable(
     private var bevelShader: Shader? = null
     private var flashShader: Shader? = null
 
-    override fun onBoundsChange(bounds: Rect) {
-        if (bounds.isEmpty) return
-        val l = bounds.left.toFloat()
-        val t = bounds.top.toFloat()
-        val r = bounds.right.toFloat()
-        val b = bounds.bottom.toFloat()
+    private val built = Rect()
+
+    /** Shaders follow the bounds they were built for; they are checked on every draw, so a state switch can never show stale ones. */
+    private fun buildShaders() {
+        val box = getBounds()
+        if (box.isEmpty || box == built) return
+        built.set(box)
+        val l = box.left.toFloat()
+        val t = box.top.toFloat()
+        val r = box.right.toFloat()
+        val b = box.bottom.toFloat()
         faceShader = LinearGradient(0f, t, 0f, b, faceTop, faceBottom, Shader.TileMode.CLAMP)
         edgeShader = LinearGradient(l, t, r, b, intArrayOf(edgeHi, edgeMid, edgeLo), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
         bevelShader = LinearGradient(
@@ -240,12 +254,17 @@ private class BevelDrawable(
         }
     }
 
+    override fun onBoundsChange(bounds: Rect) {
+        invalidateSelf()
+    }
+
     private fun ring(inset: Float) {
         rect.set(bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset)
     }
 
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
+        buildShaders()
         val radius = radiusDp * density
         val edgeWidth = strokeDp * density
         val px = density.coerceAtLeast(1f)
