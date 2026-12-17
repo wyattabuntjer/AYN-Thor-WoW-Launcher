@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +44,9 @@ import androidx.compose.ui.unit.dp
  * The bevel look used on the second-screen pad, for Compose: a gradient face, an edge that is lit at the
  * top left and shadowed at the bottom right, a thin inner line, an inner highlight and shadow, and a gold
  * glow for anything that is on, selected or pressed. The launcher and the side menu are built from these.
+ *
+ * Selected (lit) and focused are told apart: a selected item glows gold, and the item the controller or
+ * keyboard is on also gets a bright cream ring around it, so it is always clear where you are.
  */
 
 /** Face colors of a normal bevel button. */
@@ -63,13 +67,14 @@ fun Modifier.wowBevel(
     stroke: Dp = 2.dp,
     pressed: Boolean = false,
     glow: Boolean = false,
+    focused: Boolean = false,
     recessed: Boolean = false,
     faceTop: Color = WowFaceTop,
     faceBottom: Color = WowFaceBottom,
     edgeLight: Color = WowGold,
     edgeDark: Color = EdgeDark,
 ): Modifier = drawBehind {
-    val lit = glow || pressed
+    val lit = glow || pressed || focused
     val r = radius.toPx()
     val s = stroke.toPx()
     val w = size.width
@@ -90,6 +95,25 @@ fun Modifier.wowBevel(
         }
     }
 
+    if (focused) {
+        // The focus ring: bright cream, just outside the edge, with a gold halo around it.
+        val gap = 2.5.dp.toPx()
+        drawRoundRect(
+            color = GlowColor.copy(alpha = 0.35f),
+            topLeft = Offset(-gap - 2.dp.toPx(), -gap - 2.dp.toPx()),
+            size = Size(w + 2 * (gap + 2.dp.toPx()), h + 2 * (gap + 2.dp.toPx())),
+            cornerRadius = CornerRadius(r + gap + 2.dp.toPx()),
+            style = Stroke(width = 4.dp.toPx()),
+        )
+        drawRoundRect(
+            color = Color(0xFFFFF3C4),
+            topLeft = Offset(-gap, -gap),
+            size = Size(w + 2 * gap, h + 2 * gap),
+            cornerRadius = CornerRadius(r + gap),
+            style = Stroke(width = 2.dp.toPx()),
+        )
+    }
+
     val top = if (pressed) Color(0xFFB27A22) else faceTop
     val bottom = if (pressed) Color(0xFF5E3B0E) else faceBottom
     drawRoundRect(
@@ -97,7 +121,7 @@ fun Modifier.wowBevel(
         cornerRadius = CornerRadius(r),
         size = size,
     )
-    if (glow && !pressed) {
+    if ((glow || focused) && !pressed) {
         drawRoundRect(color = GlowColor.copy(alpha = 0.13f), cornerRadius = CornerRadius(r), size = size)
     }
 
@@ -190,6 +214,7 @@ fun WowBevelButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.5f)
@@ -197,6 +222,7 @@ fun WowBevelButton(
                 radius = radius,
                 pressed = pressed && enabled,
                 glow = glow,
+                focused = focused && enabled,
                 faceTop = faceTop,
                 faceBottom = faceBottom,
                 edgeLight = edgeLight,
@@ -226,14 +252,23 @@ fun WowToggle(
     enabled: Boolean = true,
 ) {
     val thumbX by animateDpAsState(if (checked) 18.dp else 3.dp, label = "wowToggleThumb")
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .size(width = 38.dp, height = 20.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .wowBevel(radius = 5.dp, stroke = 2.dp, recessed = true)
+            .wowBevel(radius = 5.dp, stroke = 2.dp, recessed = true, focused = focused && enabled)
             .then(
                 if (onCheckedChange != null) {
-                    Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
+                    Modifier.toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        interactionSource = interaction,
+                        indication = null,
+                        onValueChange = onCheckedChange,
+                    )
                 } else {
                     Modifier
                 },
