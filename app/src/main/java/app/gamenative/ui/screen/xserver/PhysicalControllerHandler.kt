@@ -700,6 +700,14 @@ class PhysicalControllerHandler(
     )
 
     /**
+     * With "R3 toggles mouse / camera" on, the game starts with the right stick as the mouse pointer;
+     * clicking R3 still switches it to the camera and back.
+     */
+    fun startInMouseModeIfEnabled() {
+        if (PadSettings.bool(PadSettings.R3_TOGGLE)) setRightStickMouseMode(true, -1)
+    }
+
+    /**
      * Switch the right stick between gamepad camera and mouse pointer.
      * Either way the stick we are leaving is released first, so nothing stays held.
      */

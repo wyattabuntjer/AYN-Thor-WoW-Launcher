@@ -2382,6 +2382,8 @@ fun XServerScreen(
                         },
                     )
                     radialMenuCoordinator?.bindPhysicalControllerHandler(physicalControllerHandler)
+                    // R3 toggling on means the game starts in mouse control.
+                    physicalControllerHandler?.startInMouseModeIfEnabled()
 
                     // Store profile for auto-show logic
                     loadedProfile = targetProfile
