@@ -474,11 +474,16 @@ fun WoWForeverScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             WowPanel {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     SectionTitle("ENVIRONMENT READINESS", WowGold)
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Two columns of compact rows; a row wraps to the next line only if the screen is too narrow.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         CheckItem(
                             label = if (files.exeExists) "ARM64 Binary (${files.exeName})" else "ARM64 Binary (downloads on Play)",
                             ready = files.exeExists,
@@ -521,11 +526,11 @@ fun WoWForeverScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider(color = WowFrameInner)
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                    Text(text = "Target Path: $gamePath", fontSize = 11.sp, color = WowSubtle, maxLines = 2)
+                    Text(text = "Target Path: $gamePath", fontSize = 10.sp, color = WowSubtle, maxLines = 1)
 
                     errorMessage?.let {
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1265,14 +1270,14 @@ private fun CheckItem(label: String, ready: Boolean, warning: Boolean = false) {
     }
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.49f)
             .wowSlot()
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(12.dp)
+                .size(10.dp)
                 .drawBehind {
                     // A soft glow around the gem.
                     drawCircle(color = gem.copy(alpha = 0.28f), radius = size.minDimension * 0.95f)
@@ -1280,8 +1285,8 @@ private fun CheckItem(label: String, ready: Boolean, warning: Boolean = false) {
                 .background(gem, CircleShape)
                 .border(2.dp, gemRim, CircleShape),
         )
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(text = label, fontSize = 13.sp, color = if (ready) WowCream else Color(0xFFE0A050))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = label, fontSize = 11.sp, lineHeight = 13.sp, color = if (ready) WowCream else Color(0xFFE0A050))
     }
 }
 
