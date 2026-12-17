@@ -243,12 +243,20 @@ class ExternalActionPad(
                 // The title sits over the page area and the buttons over the right column, so the buttons keep
                 // exactly the size they have on the pad.
                 setPadding(0, inset, 0, inset)
-                modeTitle.layoutParams = LayoutParams(0, (44 * density).toInt(), ExternalActionBarView.pageWeightNow()).apply { setMargins(m3(), 0, m3(), 0) }
+                // The title's own margins go inside a holder, so they do not change how the width is shared: the
+                // pad splits it by weight with no margins, and the buttons must land on exactly the same spot.
+                val titleHolder = FrameLayout(context).apply {
+                    layoutParams = LayoutParams(0, (44 * density).toInt(), ExternalActionBarView.pageWeightNow())
+                }
+                modeTitle.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                    setMargins(m3(), 0, m3(), 0)
+                }
+                titleHolder.addView(modeTitle)
                 headerModes = LinearLayout(context).apply {
                     orientation = HORIZONTAL
                     layoutParams = LayoutParams(0, (44 * density).toInt(), 1f)
                 }
-                if (PadSettings.bool(PadSettings.SWAP_SIDES)) { addView(headerModes); addView(modeTitle) } else { addView(modeTitle); addView(headerModes) }
+                if (PadSettings.bool(PadSettings.SWAP_SIDES)) { addView(headerModes); addView(titleHolder) } else { addView(titleHolder); addView(headerModes) }
             } else if (PadSettings.bool(PadSettings.SWAP_TABS)) {
                 // "Swap sides (tabs on the right)" puts the three mode buttons first.
                 modeButtons.forEach { addView(it) }
