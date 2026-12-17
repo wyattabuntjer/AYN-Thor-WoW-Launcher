@@ -578,16 +578,23 @@ class ExternalActionBarView(
                 editViews[slot.label] = EditView(this, background, selectedBg)
                 if (foreground == null) foreground = editOutline()
             }
+            // A quick tap can lift before a frame is drawn, so the pressed look would barely show (or not at all).
+            // The look is kept for a short minimum; the key itself is still released the moment the finger lifts.
+            var pressStart = 0L
+            val showReleased = Runnable { isPressed = false }
             setOnTouchListener { view, event ->
                 if (editing) return@setOnTouchListener editTouch(view, event, slot)
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        view.removeCallbacks(showReleased)
                         view.isPressed = true
+                        pressStart = android.os.SystemClock.uptimeMillis()
                         PadSettings.haptic(view)
                         pressKey(comboFor(slot), isolated = slot.isolated, mergeModifiers = mergesModifiers(slot))
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        view.isPressed = false
+                        val visible = MIN_PRESS_LOOK_MS - (android.os.SystemClock.uptimeMillis() - pressStart)
+                        if (visible > 0) view.postDelayed(showReleased, visible) else view.isPressed = false
                         releaseKey(comboFor(slot).key)
                         if (event.actionMasked == MotionEvent.ACTION_UP &&
                             (slot.label == "Chat" || slot.label == "Slash" || slot.label == "Reply")
@@ -674,6 +681,9 @@ class ExternalActionBarView(
     }
 
     companion object {
+        /** The pressed look stays at least this long, so a quick tap still shows it. */
+        private const val MIN_PRESS_LOOK_MS = 110L
+
         const val GROUP_NUMBERS = "numbers"
         const val GROUP_EXTRAS = "extras"
 

@@ -179,13 +179,13 @@ data class PadTheme(
             background = 0xFF0A0807.toInt(),
             keyTop = 0xFF28201A.toInt(),
             keyBottom = 0xFF16110E.toInt(),
-            pressedTop = 0xFF784E16.toInt(),
-            pressedBottom = 0xFF462C0C.toInt(),
+            pressedTop = 0xFFC08A28.toInt(),
+            pressedBottom = 0xFF70480F.toInt(),
             border = 0xFFB08C40.toInt(),
             borderInner = 0xFF5E461C.toInt(),
             borderBright = 0xFFDEBA64.toInt(),
             text = 0xFFECDEBA.toInt(),
-            textPressed = 0xFFFFECB4.toInt(),
+            textPressed = 0xFFFFF6D8.toInt(),
         )
     }
 }
@@ -233,7 +233,7 @@ private class BevelDrawable(
         flashShader = if (flash) {
             RadialGradient(
                 (l + r) / 2f, t + (b - t) * 0.45f, maxOf(r - l, b - t) * 0.6f,
-                Color.argb(0x99, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
+                Color.argb(0xB8, 0xFF, 0xF8, 0xDC), Color.argb(0, 0xFF, 0xF8, 0xDC), Shader.TileMode.CLAMP,
             )
         } else {
             null

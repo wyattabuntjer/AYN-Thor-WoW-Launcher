@@ -131,8 +131,9 @@ private fun DrawScope.drawBevel(
         )
     }
 
-    val top = if (pressed) Color(0xFFB27A22) else faceTop
-    val bottom = if (pressed) Color(0xFF5E3B0E) else faceBottom
+    // The pressed face is the same bright gold as on the pad.
+    val top = if (pressed) Color(0xFFC08A28) else faceTop
+    val bottom = if (pressed) Color(0xFF70480F) else faceBottom
     drawRoundRect(
         brush = Brush.verticalGradient(listOf(top, bottom)),
         cornerRadius = CornerRadius(r),
