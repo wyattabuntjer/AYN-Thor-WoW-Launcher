@@ -69,6 +69,10 @@ import app.gamenative.ui.theme.WowCream
 import app.gamenative.ui.theme.WowFrame
 import app.gamenative.ui.theme.WowFrameInner
 import app.gamenative.ui.theme.WowGold
+import app.gamenative.ui.theme.wowSidePanelFrame
+import app.gamenative.ui.theme.wowSlot
+import app.gamenative.ui.theme.wowBevel
+import app.gamenative.ui.theme.WowToggle
 import app.gamenative.ui.theme.WowMuted
 import app.gamenative.ui.theme.WowStoneBottom
 import app.gamenative.ui.theme.WowStoneTop
@@ -553,13 +557,13 @@ fun QuickMenu(
                         .fillMaxHeight(),
                     shape = RoundedCornerShape(topEnd = 10.dp, bottomEnd = 10.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(3.dp, WowFrame),
                     tonalElevation = 0.dp,
                     shadowElevation = 24.dp,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .wowSidePanelFrame()
                             .statusBarsPadding(),
                     ) {
                         Row(
@@ -1487,14 +1491,8 @@ private fun QuickMenuCloseButton(
     Box(
         modifier = modifier
             .size(44.dp)
+            .wowBevel(radius = 14.dp)
             .clip(shape)
-            .background(
-                if (isFocused) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                } else {
-                    Color.Transparent
-                },
-            )
             .focusRing(interactionSource, shape, width = 2.dp)
             .clickable(
                 interactionSource = interactionSource,
@@ -1534,14 +1532,8 @@ private fun QuickMenuTabButton(
     Box(
         modifier = modifier
             .size(56.dp)
+            .wowBevel(radius = 14.dp, glow = selected)
             .clip(shape)
-            .background(
-                when {
-                    selected -> accentColor.copy(alpha = 0.18f)
-                    isFocused -> accentColor.copy(alpha = 0.12f)
-                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                },
-            )
             .focusRing(interactionSource, shape, width = 2.dp)
             .then(
                 if (focusRequester != null) {
@@ -1595,29 +1587,15 @@ private fun QuickMenuRailActionButton(
     Box(
         modifier = modifier
             .size(56.dp)
-            .then(
-                if (isFocused) {
-                    Modifier.border(
-                        width = 2.dp,
-                        color = accentColor.copy(alpha = 0.7f),
-                        shape = shape,
-                    )
-                } else {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
-                        shape = shape,
-                    )
-                }
+            .wowBevel(
+                radius = 14.dp,
+                focused = isFocused,
+                faceTop = Color(0xFF3A1710),
+                faceBottom = Color(0xFF1E0C08),
+                edgeLight = Color(0xFFD25A46),
+                edgeDark = Color(0xFF6A1F14),
             )
             .clip(shape)
-            .background(
-                if (isFocused) {
-                    accentColor.copy(alpha = 0.18f)
-                } else {
-                    accentColor.copy(alpha = 0.08f)
-                },
-            )
             .then(
                 if (focusRequester != null) {
                     Modifier.focusRequester(focusRequester)
@@ -1930,23 +1908,8 @@ private fun QuickMenuAdjustmentButton(
         modifier = Modifier
             .width(44.dp)
             .fillMaxHeight()
+            .wowBevel(radius = 10.dp, glow = isAdjustmentLocked)
             .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (isAdjustmentLocked) {
-                    accentColor.copy(alpha = 0.25f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (rowIsFocused) 0.32f else 0.45f)
-                },
-            )
-            .border(
-                width = if (isAdjustmentLocked) 2.dp else 1.dp,
-                color = if (isAdjustmentLocked) {
-                    accentColor.copy(alpha = 0.9f)
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                },
-                shape = RoundedCornerShape(10.dp),
-            )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1981,30 +1944,14 @@ internal fun QuickMenuToggleRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(
-                if (isFocused) {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.16f),
-                            accentColor.copy(alpha = 0.08f),
-                        ),
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f),
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.10f),
-                        ),
-                    )
-                },
-            )
+            .wowSlot(radius = 10.dp)
+            .clip(RoundedCornerShape(10.dp))
             .then(
                 if (isFocused) {
                     Modifier.border(
                         width = 2.dp,
-                        color = accentColor.copy(alpha = 0.7f),
-                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFFF3C4),
+                        shape = RoundedCornerShape(10.dp),
                     )
                 } else {
                     Modifier
@@ -2065,28 +2012,7 @@ private fun QuickMenuSwitch(
     enabled: Boolean,
     accentColor: Color,
 ) {
-    Box(
-        modifier = Modifier
-            .width(56.dp)
-            .height(32.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .background(
-                if (enabled) accentColor else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-            )
-            .border(
-                width = 1.dp,
-                color = if (enabled) accentColor.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                shape = RoundedCornerShape(999.dp),
-            )
-            .padding(4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(22.dp)
-                .align(if (enabled) Alignment.CenterEnd else Alignment.CenterStart)
-                .background(Color.White, CircleShape),
-        )
-    }
+    WowToggle(checked = enabled, onCheckedChange = null)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2107,29 +2033,13 @@ private fun QuickMenuDetailRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 2.dp)
+            .wowSlot(radius = 10.dp)
             .clip(shape)
-            .background(
-                if (isFocused) {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            accentColor.copy(alpha = 0.14f),
-                            accentColor.copy(alpha = 0.06f),
-                        ),
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f),
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.10f),
-                        ),
-                    )
-                },
-            )
             .then(
                 if (isFocused) {
                     Modifier.border(
                         width = 2.dp,
-                        color = accentColor.copy(alpha = 0.8f),
+                        color = Color(0xFFFFF3C4),
                         shape = shape,
                     )
                 } else {
@@ -2232,6 +2142,7 @@ private fun QuickMenuItemRow(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .wowSlot(radius = 12.dp)
                 .clip(shape)
                 .then(
                     if (isFocused && isEnabled) {

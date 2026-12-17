@@ -35,7 +35,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,12 +76,27 @@ fun Modifier.wowBevel(
     edgeLight: Color = WowGold,
     edgeDark: Color = EdgeDark,
 ): Modifier = drawBehind {
+    drawBevel(radius, stroke, pressed, glow, focused, recessed, faceTop, faceBottom, edgeLight, edgeDark)
+}
+
+private fun DrawScope.drawBevel(
+    radius: Dp,
+    stroke: Dp,
+    pressed: Boolean,
+    glow: Boolean,
+    focused: Boolean,
+    recessed: Boolean,
+    faceTop: Color,
+    faceBottom: Color,
+    edgeLight: Color,
+    edgeDark: Color,
+) {
     val lit = glow || pressed || focused
     val r = radius.toPx()
     val s = stroke.toPx()
     val w = size.width
     val h = size.height
-    if (w <= 2 * s || h <= 2 * s) return@drawBehind
+    if (w <= 2 * s || h <= 2 * s) return
 
     if (lit) {
         // Soft outer glow: a few widening, fading rings.
@@ -168,6 +185,27 @@ fun Modifier.wowBevel(
         cornerRadius = CornerRadius((r - s).coerceAtLeast(0f)),
         style = Stroke(width = 1.dp.toPx()),
     )
+}
+
+/**
+ * The [wowPanelFrame] for a panel that slides in from the left edge of the screen: the frame is drawn [bleed]
+ * wider on the left, so once the panel clips to its right-rounded shape no left corners or edge show.
+ */
+fun Modifier.wowSidePanelFrame(radius: Dp = 10.dp, bleed: Dp = 24.dp): Modifier = drawBehind {
+    inset(left = -bleed.toPx(), top = 0f, right = 0f, bottom = 0f) {
+        drawBevel(
+            radius = radius,
+            stroke = 3.dp,
+            pressed = false,
+            glow = false,
+            focused = false,
+            recessed = true,
+            faceTop = WowStoneTop,
+            faceBottom = WowStoneBottom,
+            edgeLight = lerp(WowFrame, Color.White, 0.3f),
+            edgeDark = lerp(WowFrame, Color.Black, 0.5f),
+        )
+    }
 }
 
 /** A sunken list row or slot: darker face, thin dark-gold edge and an inner shadow. */

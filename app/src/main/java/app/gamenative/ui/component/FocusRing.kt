@@ -71,12 +71,11 @@ fun Modifier.focusRing(
 
     if (!focused) return this
 
-    // First == last so the sweep loops seamlessly. Only blue (tertiary) and purple (primary);
-    // secondary is a near-black gray and would show as a dark band in the ring.
+    // First == last so the sweep loops seamlessly. Bright cream and gold, to stand out on the dark stone look.
     val colors = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.tertiary,
-        MaterialTheme.colorScheme.primary,
+        Color(0xFFFFF3C4),
+        Color(0xFFDEBA64),
+        Color(0xFFFFF3C4),
     )
     val strokePx = with(LocalDensity.current) { width.toPx() }
 
