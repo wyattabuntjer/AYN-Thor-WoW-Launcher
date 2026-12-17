@@ -135,6 +135,7 @@ class ExternalPadSettingsView(
         section("Keyboard", collapsible = true) {
             addView(toggleRow(listOf("Pop-up when a key is pressed" to PadSettings.KB_POPUP)))
             addView(sliderRow("Pop-up hold time", PadSettings.KB_POPUP_MS, 0, 300) { if (it == 0) "Off" else "$it ms" })
+            addView(sliderRow("Pop-up opacity", PadSettings.KB_POPUP_ALPHA, 20, 100) { "$it%" })
             addView(sliderRow("Key height", PadSettings.KB_HEIGHT, 70, 110) { "$it%" })
             addView(sliderRow("Key border intensity", PadSettings.KB_BORDER, 0, 100) { "$it%" })
             addView(sliderRow("Caps double-tap time", PadSettings.KB_CAPS_MS, 150, 600) { "$it ms" })

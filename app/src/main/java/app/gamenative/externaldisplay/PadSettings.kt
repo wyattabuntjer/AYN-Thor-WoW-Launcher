@@ -95,6 +95,7 @@ object PadSettings {
     const val KB_BORDER = "kb_border"
     const val KB_CAPS_MS = "kb_caps_ms"
     const val KB_POPUP_MS = "kb_popup_ms"
+    const val KB_POPUP_ALPHA = "kb_popup_alpha"
     const val DOUBLE_TAP_MS = "double_tap_ms"
     const val TP_SPEED = "trackpad_speed"
     const val TP_ACCEL = "trackpad_accel"
@@ -186,6 +187,7 @@ object PadSettings {
         KB_BORDER to 100,
         KB_CAPS_MS to 350,
         KB_POPUP_MS to 50,
+        KB_POPUP_ALPHA to 80,
         DOUBLE_TAP_MS to 350,
         TP_SPEED to 7,
         TP_ACCEL to 10,

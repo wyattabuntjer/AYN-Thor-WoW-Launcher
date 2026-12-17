@@ -272,6 +272,7 @@ private class BevelDrawable(
         // Face.
         paint.style = Paint.Style.FILL
         paint.shader = faceShader
+        paint.color = Color.BLACK // a shader is scaled by the paint's alpha, so never inherit the last frame's color
         ring(edgeWidth / 2f)
         canvas.drawRoundRect(rect, radius, radius, paint)
 
@@ -292,6 +293,7 @@ private class BevelDrawable(
         flashShader?.let {
             paint.style = Paint.Style.FILL
             paint.shader = it
+            paint.color = Color.BLACK // a shader is scaled by the paint's alpha, so never inherit the last frame's color
             ring(edgeWidth)
             val r = (radius - edgeWidth).coerceAtLeast(2f)
             canvas.drawRoundRect(rect, r, r, paint)
@@ -300,6 +302,7 @@ private class BevelDrawable(
         // The beveled edge: light top-left, dark bottom-right.
         paint.style = Paint.Style.STROKE
         paint.shader = edgeShader
+        paint.color = Color.BLACK // a shader is scaled by the paint's alpha, so never inherit the last frame's color
         paint.strokeWidth = edgeWidth
         ring(edgeWidth / 2f)
         canvas.drawRoundRect(rect, radius, radius, paint)
@@ -314,6 +317,7 @@ private class BevelDrawable(
 
         // Faint inner highlight and shadow, to give the edge some thickness.
         paint.shader = bevelShader
+        paint.color = Color.BLACK // a shader is scaled by the paint's alpha, so never inherit the last frame's color
         paint.strokeWidth = px * 1.5f
         ring(edgeWidth + px * 2f)
         val bevelRadius = (inner - px).coerceAtLeast(2f)

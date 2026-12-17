@@ -296,6 +296,7 @@ class ExternalOnScreenKeyboardView(
                 setTextSize(26f)
                 typeface = theme.typeface
                 background = theme.buttonBackground(density, 10f, active = true)
+                alpha = PadSettings.int(PadSettings.KB_POPUP_ALPHA) / 100f
             }
             val popup = PopupWindow(text, w, h, false).apply {
                 isTouchable = false
